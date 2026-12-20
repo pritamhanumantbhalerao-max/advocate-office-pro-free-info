@@ -32,6 +32,7 @@ if($("authForm")){
   $("formTitle").textContent=signup?"Create your free office":recovery?"Reset your password":convert?"Set your new username":"Sign in to your office";
   $("intro").textContent=signup?"Choose a username and password. No mobile number or OTP required.":recovery?"Use your saved recovery code to choose a new password.":convert?"Keep your existing office records. Choose a username and password for future logins.":"Enter your username and password. No mobile OTP or email needed.";
   $("password").autocomplete=newPass?"new-password":"current-password";
+  $("password").type="password";$("togglePassword").textContent="Show";$("togglePassword").setAttribute("aria-label","Show password");$("togglePassword").setAttribute("aria-pressed","false");
   $("password").minLength=newPass?12:1;
   $("confirmBlock").hidden=!newPass;$("confirmPassword").required=newPass;
   $("recoveryBlock").hidden=!recovery;$("recoveryCode").required=recovery;
