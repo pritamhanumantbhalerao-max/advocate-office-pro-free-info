@@ -1,3 +1,4 @@
+(() => {
 "use strict";
 const projectURL="https://bucwzyettrqfudcmmzlt.supabase.co";
 const publishable="sb_publishable_ZY1D0FpfdxTaQX6xSM-_FA_3cdYgi42";
@@ -96,3 +97,7 @@ if($("callbackMessage")){
  history.replaceState(null,"","/phone-callback.html");
  msg("callbackMessage","The login method has changed. Return to Sign In and enter your mobile number.",true);
 }
+
+window.verifiedSession=verifiedSession;
+window.blankOffice=blankOffice;
+})();
