@@ -5,8 +5,66 @@ let editingInvoiceId=null;
 let queue=Promise.resolve(), failed=false; const save=()=>{if(!writable){alert('Read-only workspace. Ask the office owner.');return;}const data=JSON.parse(JSON.stringify(db)); queue=queue.then(async()=>{if(failed)return; const j=await window.saveOfficeState(data,cloud.revision);cloud.revision=j.revision;}).catch(e=>{failed=true;alert('Cloud save failed: '+e.message+' — download Backup before reloading.');});};
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function nextNo(){let y=new Date().getFullYear();let max=Math.max(Number(db.invoiceSeq?.[y])||0,...db.invoices.map(i=>{let m=String(i.number).match(new RegExp('^AO/'+y+'/(\\d+)$'));return m?Number(m[1]):0}));return 'AO/'+y+'/'+String(max+1).padStart(4,'0')}
-function showTab(id){document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='dashboard')renderDashboard();if(id==='invoices')renderInvoices();if(id==='clients')renderClients();if(id==='caseList')renderCaseList();if(id==='officeTools')renderPro();if(id==='wallet')cashRender();if(id==='legalWorkspace')window.AOPLegalTools?.render()}
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{showTab(b.dataset.tab);$('mobileMenu').hidden=true;$('mobileMore').setAttribute('aria-expanded','false');if(b.classList.contains('mobile-link'))window.scrollTo(0,0)});$('mobileMore').onclick=()=>{let m=$('mobileMenu');m.hidden=!m.hidden;$('mobileMore').setAttribute('aria-expanded',String(!m.hidden))};
+// App-style same-document navigation: no reload, no case/client details in history.
+const navSession=Date.now().toString(36)+Math.random().toString(36).slice(2);
+const tabLabels={dashboard:'Home',newInvoice:'New invoice',invoices:'Invoices',clients:'Clients',caseList:'My cases',wallet:'Wallet',officeTools:'Office tools',legalWorkspace:'Legal workspace',settings:'Settings',invoicePreview:'Invoice preview'};
+let navRoute={navSession,page:'dashboard',tool:'',depth:0},navPending=false;
+const navScroll=new Map();
+function closeMobileMenu(){if($('mobileMenu'))$('mobileMenu').hidden=true;$('mobileMore')?.setAttribute('aria-expanded','false')}
+function localBack(){
+ const dlg=document.querySelector('dialog[open]');
+ if(dlg){const close=dlg.querySelector('.case-editor-head button');if(close&&!close.disabled)close.click();else if(!close)dlg.close();return true}
+ const cash=$('cashEditOverlay');if(cash&&!cash.hidden){$('cashEditCancel')?.click();return true}
+ if($('reminderEditor')){$('reminderCancel')?.click();return true}
+ if($('mobileMenu')&&!$('mobileMenu').hidden){closeMobileMenu();return true}
+ if(navRoute.page==='legalWorkspace'&&window.AOPLegalTools?.dismissEditor?.())return true;
+ return false;
+}
+function canChangeRoute(){return navRoute.page!=='legalWorkspace'||!window.AOPLegalTools?.canLeave||window.AOPLegalTools.canLeave()}
+function renderRoute(route,scroll=0){
+ const id=route.page;if(!tabLabels[id]||!$(id))return;
+ closeMobileMenu();document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden',p.id!==id));
+ document.querySelectorAll('.tab').forEach(b=>{const yes=b.dataset.tab===id;b.classList.toggle('active',yes);if(yes)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ const more=$('mobileMore');if(more)more.classList.toggle('active',!document.querySelector('.mobile-link[data-tab="'+id+'"]'));
+ if(id==='dashboard')renderDashboard();if(id==='invoices')renderInvoices();if(id==='clients')renderClients();if(id==='caseList')renderCaseList();if(id==='officeTools')renderPro();if(id==='wallet')cashRender();
+ if(id==='legalWorkspace'){if(window.AOPLegalTools?.setTool)window.AOPLegalTools.setTool(route.tool);else window.AOPLegalTools?.render()}
+ const bar=$('officeNavBar');if(bar){bar.hidden=id==='dashboard';$('officeNavLabel').textContent=tabLabels[id]+(route.tool&&id==='legalWorkspace'?' / '+($('legalSelected')?.textContent||''):'');}
+ window.scrollTo(0,scroll);
+}
+function navigateOffice(id,tool=''){
+ if(!tabLabels[id]||!$(id)||navPending)return;
+ if(id!=='legalWorkspace'||!window.AOPLegalTools?.hasTool?.(tool))tool='';
+ if(navRoute.page===id&&navRoute.tool===tool){closeMobileMenu();return}
+ if(!canChangeRoute())return;
+ navScroll.set(navRoute.depth,window.scrollY||0);
+ const next={navSession,page:id,tool,depth:navRoute.depth+1};
+ for(const key of navScroll.keys())if(key>=next.depth)navScroll.delete(key);
+ try{history.pushState(next,'',location.href)}catch(e){console.warn('Navigation history unavailable',e)}
+ navRoute=next;renderRoute(next);
+}
+function showTab(id){navigateOffice(id)}
+function officeBack(){
+ if(navPending)return true;
+ if(localBack())return true;
+ if(navRoute.depth>0&&history.state?.navSession===navSession){navPending=true;history.back();setTimeout(()=>{navPending=false},500);return true}
+ if(navRoute.page!=='dashboard'){navigateOffice(navRoute.tool?'legalWorkspace':'dashboard');return true}
+ return false;
+}
+function initOfficeNavigation(){
+ try{history.scrollRestoration='manual';history.replaceState(navRoute,'',location.href)}catch{}
+ window.aopOfficeBack=officeBack;
+ window.addEventListener('popstate',e=>{
+  navPending=false;const next=e.state;
+  if(!next||next.navSession!==navSession||!tabLabels[next.page])return;
+  if(localBack()){try{history.pushState(navRoute,'',location.href)}catch{}return}
+  if(!canChangeRoute()){try{history.pushState(navRoute,'',location.href)}catch{}return}
+  navScroll.set(navRoute.depth,window.scrollY||0);navRoute=next;renderRoute(next,navScroll.get(next.depth)||0);
+ });
+ $('officeBack')?.addEventListener('click',()=>officeBack());
+ $('officeHome')?.addEventListener('click',()=>showTab('dashboard'));
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('mobileMore').onclick=()=>{let m=$('mobileMenu');m.hidden=!m.hidden;$('mobileMore').setAttribute('aria-expanded',String(!m.hidden))};
 function addItem(desc='',qty=1,rate=0){let tr=document.createElement('tr');tr.innerHTML=`<td><input class="desc" placeholder="उदा. Court Appearance Fees" value="${esc(desc)}"></td><td><input class="qty" type="number" min="0" step="0.01" value="${Number(qty)||0}" style="width:75px"></td><td><input class="rate" type="number" min="0" step="0.01" value="${Number(rate)||0}" style="width:110px"></td><td class="amt">₹0.00</td><td><button class="btn danger remove" type="button">×</button></td>`;tr.querySelectorAll('input').forEach(i=>i.oninput=calc);tr.querySelector('.remove').onclick=()=>{tr.remove();calc()};$('itemRows').appendChild(tr);calc()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function values(){let items=[...$('itemRows').rows].map(r=>({description:r.querySelector('.desc').value,qty:+r.querySelector('.qty').value||0,rate:+r.querySelector('.rate').value||0,amount:(+r.querySelector('.qty').value||0)*(+r.querySelector('.rate').value||0)})).filter(x=>x.description||x.amount);let subtotal=items.reduce((a,x)=>a+x.amount,0),discount=Math.max(0,+$('discount').value||0),total=Math.max(0,subtotal-discount),received=Math.min(total,Math.max(0,+$('received').value||0));return {items,subtotal,discount,total,received,due:total-received}}
@@ -109,8 +167,8 @@ $('invoiceSearch').oninput=renderInvoices;
 function editInvoice(id){let x=db.invoices.find(i=>i.id===id);if(!x)return;editingInvoiceId=id;$('formTitle').textContent='बिलमध्ये बदल / Edit Invoice';$('saveInvoice').textContent='Update Invoice';$('cancelEdit').style.display='inline-block';$('invNo').value=x.number;$('invDate').value=x.date;$('dueDate').value=x.dueDate||x.date;$('clientName').value=x.client;$('clientPhone').value=x.phone||'';$('caseNo').value=x.caseNo||'';$('court').value=x.court||'';$('status').value=x.status||'Unpaid';$('paymentMode').value=x.paymentMode||'Cash';$('discount').value=x.discount||0;$('received').value=x.received||0;$('notes').value=x.notes||'';$('itemRows').innerHTML='';(x.items||[]).forEach(it=>addItem(it.description,it.qty,it.rate));if(!x.items?.length)addItem();calc();showTab('newInvoice')}
 $('cancelEdit').onclick=()=>resetForm();
 function printOfficeInvoice(){document.body.classList.add('print-invoice');if(window.OfficePdf&&typeof window.OfficePdf.postMessage==='function'){window.OfficePdf.postMessage(JSON.stringify({action:'print'}));return;}window.print();}
-function viewInvoice(id){let x=db.invoices.find(i=>i.id===id);if(x)preview(x);showTab('invoicePreview')}
-function preview(x){let s=db.settings;let p=$('invoicePreview');p.classList.remove('hidden');p.innerHTML=`<div class="no-print actions"><button class="btn gold" onclick="printOfficeInvoice()">Print / Save as PDF</button><button class="btn" style="background:#128c7e;color:white" onclick="shareWhatsApp('${x.id}')">Share Invoice PDF</button><button class="btn light" onclick="showTab('invoices')">Back to Invoices</button></div><article class="legal-sheet"><div class="legal-banner">${brandingImage(s.photo,'invoice-profile','Advocate photo')}<div class="adv-logo">
+function viewInvoice(id){let x=db.invoices.find(i=>i.id===id);if(x)preview(x)}
+function preview(x){let s=db.settings;let p=$('invoicePreview');p.innerHTML=`<div class="no-print actions"><button class="btn gold" onclick="printOfficeInvoice()">Print / Save as PDF</button><button class="btn" style="background:#128c7e;color:white" onclick="shareWhatsApp('${x.id}')">Share Invoice PDF</button><button class="btn light" onclick="officeBack()">Back</button></div><article class="legal-sheet"><div class="legal-banner">${brandingImage(s.photo,'invoice-profile','Advocate photo')}<div class="adv-logo">
 <svg viewBox="0 0 100 100" role="img" xmlns="http://www.w3.org/2000/svg">
 <circle cx="50" cy="50" r="46" fill="none" stroke="#d7ad56" stroke-width="3"/>
 <circle cx="50" cy="50" r="40" fill="none" stroke="#d7ad56" stroke-width="1" opacity=".7"/>
@@ -218,8 +276,8 @@ function editLocalCase(x){
  const existing=!!x,v=x?{...x}:{},dlg=document.createElement('dialog');dlg.className='case-editor-v3';dlg.setAttribute('aria-labelledby','caseEditorTitle');
  // Keep the previous shell's sizing if it was cached before the new styles arrived.
  if(!$('caseSort'))dlg.style.cssText='max-width:650px;width:92%;max-height:85vh;overflow:auto;border:1px solid #aaa;border-radius:12px;padding:20px';
- const head=caseElem('div','case-editor-head'),heading=caseElem('h2','',existing?'Case details / प्रकरण माहिती':'Add case / नवीन प्रकरण');heading.id='caseEditorTitle';const close=caseButton('Close','light',()=>{if(!busy)dlg.close()});head.append(heading,close);dlg.append(head);
- const body=caseElem('div','case-editor-body'),inputs={};let busy=false;
+ const head=caseElem('div','case-editor-head'),heading=caseElem('h2','',existing?'Case details / प्रकरण माहिती':'Add case / नवीन प्रकरण');heading.id='caseEditorTitle';const close=caseButton('Close','light',()=>{if(!busy&&(!dirty||confirm('Close without saving case changes?')))dlg.close()});head.append(heading,close);dlg.append(head);
+ const body=caseElem('div','case-editor-body'),inputs={};let busy=false,dirty=false;
  const groups=[
  ['Case identification / प्रकरण क्रमांक',[['cino','CNR'],['type_name','Case type'],['reg_no','Registration no.'],['reg_year','Year']]],
  ['Parties / पक्षकार',[['petparty_name','Applicant / अर्जदार'],['resparty_name','Respondent / प्रतिवादी']]],
@@ -227,8 +285,8 @@ function editLocalCase(x){
  ['Disposal and notes / निकाल व नोंदी',[['date_of_decision','Disposal date'],['disp_name','Disposal result'],['note','Private notes / नोंदी']]]];
  for(const [name,fields] of groups){const section=caseElem('section','case-editor-section'),grid=caseElem('div','case-editor-grid');section.append(caseElem('h3','',name));for(const [k,label] of fields){const div=caseElem('div','field'+(['cino','establishment_name','note'].includes(k)?' case-editor-wide':'')),l=caseElem('label','',label),inp=document.createElement(k==='note'?'textarea':'input');inp.id='caseEditorField-'+k;l.htmlFor=inp.id;inp.value=v[k]??'';if(k.startsWith('date_')){inp.type='date';inp.value=caseValidDay(v[k])?v[k]:'';}if(k==='cino'){inp.maxLength=16;inp.autocomplete='off';inp.placeholder='16-character CNR';if(existing)inp.readOnly=true;}if(k==='reg_year')inp.inputMode='numeric';if(!writable)inp.readOnly=true;div.append(l,inp);grid.append(div);inputs[k]=inp;}section.append(grid);body.append(section);}
  const verify=caseElem('label','case-editor-check'),tick=document.createElement('input');tick.type='checkbox';tick.disabled=!writable;verify.append(tick,document.createTextNode('I checked these details on the official eCourts portal today.'));body.append(verify);dlg.append(body);
- const message=caseElem('p','case-editor-message');message.setAttribute('role','status');dlg.append(message);
- const foot=caseElem('div','case-editor-footer'),cancel=caseButton('Cancel','light',()=>{if(!busy)dlg.close()}),saveBtn=caseButton('Save Case','gold',async()=>{
+ body.addEventListener('input',()=>{dirty=true});const message=caseElem('p','case-editor-message');message.setAttribute('role','status');dlg.append(message);
+ const foot=caseElem('div','case-editor-footer'),cancel=caseButton('Cancel','light',()=>close.click()),saveBtn=caseButton('Save Case','gold',async()=>{
   if(busy||!writable)return;if(failed){message.textContent='Cloud save unavailable. Download Backup before reloading.';return}
   for(const [k,inp] of Object.entries(inputs)){// Preserve a legacy invalid date unless the user actually changes it.
    if(k.startsWith('date_')&&existing&&!caseValidDay(x[k])&&!inp.value&&!inp.dataset.edited)continue;
@@ -241,7 +299,7 @@ function editLocalCase(x){
   renderCaseList();if(failed){message.textContent='Cloud save failed. Changes are in this session only. Download Backup before reloading.';return}saveBtn.disabled=false;dlg.close();$('caseMessage').textContent='Case saved / प्रकरण जतन झाले.';
  });
  for(const k of ['date_next_list','date_of_decision'])inputs[k].addEventListener('input',()=>{inputs[k].dataset.edited='1'});
- if(writable)foot.append(cancel,saveBtn);else foot.append(cancel);dlg.append(foot);dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
+ if(writable)foot.append(cancel,saveBtn);else foot.append(cancel);dlg.append(foot);dlg.addEventListener('cancel',e=>{e.preventDefault();close.click()});dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
 }
 $('caseAdd').onclick=()=>editLocalCase(null);
 $('caseExport').onclick=()=>{let b=new Blob([JSON.stringify((db.ecourtCases||[]).map(x=>JSON.stringify(x)))],{type:'text/plain'});let u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='myCases.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
@@ -417,7 +475,9 @@ try {
   }
 }catch(e){console.warn('Premium view unavailable',e)}
 try {
- if(window.AOPLegalTools&&$('legalWorkspace'))window.AOPLegalTools.start({getData:()=>db,canWrite:writable,canSave:()=>writable&&!failed,persist:async()=>{if(!writable||failed)return false;save();await queue;return !failed},showTab,today});
+ if(window.AOPLegalTools&&$('legalWorkspace'))window.AOPLegalTools.start({getData:()=>db,canWrite:writable,canSave:()=>writable&&!failed,persist:async()=>{if(!writable||failed)return false;save();await queue;return !failed},showTab,navigateTool:id=>navigateOffice("legalWorkspace",id),goBack:officeBack,today});
 }catch(e){console.warn('Legal Workspace unavailable',e);if($('legalStatus'))$('legalStatus').textContent='Legal Workspace could not start. Refresh the office.';}
+initOfficeNavigation();
 window.aopOfficeReady=true;
+
 

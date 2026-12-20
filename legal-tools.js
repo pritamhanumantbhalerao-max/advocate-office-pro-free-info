@@ -4,15 +4,12 @@ const modules=[
  {id:"limitation",name:"Limitation Tracker",mr:"अंतिम तारखा",desc:"Record and track verified filing deadlines.",mark:"01"},
  {id:"preparation",name:"Case Preparation",mr:"केसची तयारी",desc:"Case-wise checklists and progress.",mark:"02"},
  {id:"draft",name:"Drafting Studio",mr:"कायदेशीर मसुदे",desc:"Editable drafting outlines and saved drafts.",mark:"03"},
- {id:"research",name:"Legal Research",mr:"कायदे व न्यायनिर्णय",desc:"Official portals and private research notes.",mark:"04"},
  {id:"evidence",name:"Evidence Register",mr:"पुरावे व दस्तऐवज",desc:"Exhibit, document and original-copy records.",mark:"05"},
  {id:"planner",name:"Daily Planner",mr:"दैनंदिन कामे",desc:"Track daily work and completion.",mark:"06"},
  {id:"calculator",name:"Legal Calculators",mr:"गणना",desc:"Interest, area, fee estimates and date arithmetic.",mark:"07"},
  {id:"appointment",name:"Appointments",mr:"पक्षकार भेटी",desc:"Schedule and track private client meetings.",mark:"08"},
  {id:"notice",name:"Notice Tracker",mr:"नोटीस नोंदी",desc:"Track dispatch, delivery and replies.",mark:"09"},
  {id:"diary",name:"Legal Diary",mr:"खाजगी नोंदी",desc:"Case-related diary and private notes.",mark:"10"},
- {id:"copy",name:"Certified Copies",mr:"प्रमाणित प्रती",desc:"Track copy applications and collection.",mark:"11"},
- {id:"ai",name:"AI Legal Assistant",mr:"AI सहाय्य",desc:"Privacy-safe prompt builder for ChatGPT.",mark:"12"}
 ];
 const f=(key,label,type="text",required=false,extra={})=>({key,label,type,required,...extra});
 const ref=f("caseRef","Case / CNR reference","case");
@@ -26,8 +23,6 @@ const configs={
  appointment:{label:"Appointment",intro:"Private appointment register. No calendar invitations or messages are sent automatically.",fields:[f("title","Client / appointment name","text",true),ref,f("date","Meeting date","date",true),f("time","Meeting time","time"),f("location","Location / meeting mode"),status(["Scheduled","Completed","Cancelled"]),note],sort:"date",complete:"Completed"},
  notice:{label:"Notice",intro:"Track notices manually. Saving a record does not send or deliver a legal notice.",fields:[title,ref,f("recipient","Recipient / पक्षकार"),f("date","Dispatch date","date"),f("mode","Method / tracking number"),f("delivery","Delivery / acknowledgment date","date"),f("reply","Reply deadline (verified by you)","date"),status(["Draft","Sent","Delivered","Replied","Closed"]),note],sort:"date",complete:"Closed"},
  diary:{label:"Diary entry",intro:"Private notes linked to your case. These entries stay in the signed-in office.",fields:[title,ref,f("date","Entry date","date",true),f("notes","Diary note","textarea",true,{max:6000})],sort:"date",newest:true},
- copy:{label:"Copy application",intro:"Track certified copy applications manually; this does not submit an application to a court.",fields:[title,ref,f("court","Court"),f("reference","Application / receipt number"),f("date","Application date","date",true),f("ready","Ready / collection date","date"),status(["Applied","Processing","Ready","Collected"]),note],sort:"date",complete:"Collected"},
- research:{label:"Research note",intro:"Save citation details and private notes. Verify the current law and the full judgment at an official source.",fields:[title,ref,f("citation","Citation / section"),f("reference","Reference URL (stored as text)"),f("date","Checked on","date"),note],sort:"date",newest:true},
  draft:{label:"Draft",intro:"Create editable drafting outlines. They are not court-ready documents; review governing law, facts, jurisdiction and prescribed formats.",fields:[title,ref,f("kind","Draft type","select",true,{options:["Legal notice","Affidavit","Pursis","Vakalatnama","Application","Civil pleading","Other"]}),f("body","Draft text","textarea",true,{max:14000})],newest:true}
 };
 const templates={
@@ -39,12 +34,6 @@ const templates={
  "Civil pleading":"CIVIL PLEADING — OUTLINE\n\n[Court, parties and addresses]\n[Jurisdiction and valuation (verify)]\n[Material facts / cause of action]\n[Legal grounds]\n[Reliefs / prayers]\n[List of documents]\n[Verification and signatures as applicable]",
  "Other":"[Document title]\n\n[Court, authority or recipient]\n[Case / reference]\n\n[Material facts]\n[Grounds]\n[Relief / request]\n[Date, place and signature]"
 };
-const links=[
- ["India Code","Acts, sections and subordinate legislation","https://indiacode.gov.in/"],
- ["Supreme Court of India","Official judgments and orders search","https://verdictfinder.sci.gov.in/elk_frontend/index.php"],
- ["Bombay High Court","Official judgments and orders","https://bombayhighcourt.gov.in/bhc/judgments"],
- ["eCourts Services","District and taluka court case search","https://services.ecourts.gov.in/ecourtindia_v6/"]
-];
 let ctx,active="",busy=false,search="",selectedPrep="",editor=null;
 const $=id=>document.getElementById(id);
 const E=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el};
@@ -84,7 +73,7 @@ function heading(name,desc){const head=E("div","legal-view-head");head.append(E(
 function appendEmpty(host,txt){host.append(E("div","legal-empty",txt))}
 function editForm(host,key,config,record=null){
  if(!ctx.canWrite)return;const form=E("form","legal-editor"),titleEl=E("h3","",record?"Edit "+config.label:"New "+config.label);form.append(titleEl);
- const fields=E("div","legal-form-grid"),inputs={};for(const spec of config.fields){const def=record?.[spec.key]??(spec.key==="date"&&["diary","planner","appointment","research","copy"].includes(key)?ctx.today():""),field=createField(spec,def,"legalEdit");fields.append(field.wrap);inputs[spec.key]=field.el}form.append(fields,datalist());
+ const fields=E("div","legal-form-grid"),inputs={};for(const spec of config.fields){const def=record?.[spec.key]??(spec.key==="date"&&["diary","planner","appointment"].includes(key)?ctx.today():""),field=createField(spec,def,"legalEdit");fields.append(field.wrap);inputs[spec.key]=field.el}form.append(fields,datalist());
  if(key==="draft"){const b=B("Use selected outline",()=>{if(inputs.body.value.trim()&&!confirm("Replace the current draft text with the selected outline?"))return;inputs.body.value=templates[inputs.kind.value]||templates.Other});form.append(b)}
  const buttons=E("div","legal-actions"),submit=E("button","btn gold","Save "+config.label);submit.type="submit";buttons.append(submit,B("Cancel",()=>{form.remove();editor=null}));form.append(buttons);editor=form;
  form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity()||busy)return;const next={id:record?.id||uid(),updatedAt:new Date().toISOString()};for(const spec of config.fields){const v=inputs[spec.key].value.trim();if(spec.required&&!v){message("Complete "+spec.label,true);return}next[spec.key]=v.slice(0,spec.max||6000)}
@@ -104,7 +93,6 @@ function recordCard(key,config,record){
 }
 function genericView(host,key){
  const config=configs[key];host.append(heading(modules.find(x=>x.id===key).name,config.intro));
- if(key==="research"){const grid=E("div","legal-link-grid");for(const [name,desc,url] of links){const card=E("a","legal-link");card.href=url;card.target="_blank";card.rel="noopener noreferrer";card.append(E("strong","",name),E("span","",desc));grid.append(card)}host.append(grid)}
  const tools=E("div","legal-toolbar"),q=E("input");q.type="search";q.placeholder="Search saved "+config.label.toLowerCase()+"s";q.value=search;q.setAttribute("aria-label",q.placeholder);
  if(ctx.canWrite)tools.append(B("+ New "+config.label,()=>{editor?.remove();editForm($("legalEditorHost"),key,config)},"gold"));tools.append(q,B("Export CSV",()=>exportRecords(key,config)));host.append(tools);
  const formHost=E("div");formHost.id="legalEditorHost";host.append(formHost);const list=E("div","legal-record-list");host.append(list);
@@ -147,20 +135,18 @@ function calcView(host){
  if(num!==undefined&&!Number.isFinite(num))throw Error("Calculation exceeds numeric range.");out.textContent=ans}catch(err){out.textContent=err.message}};target.append(form)}
  select.onchange=draw;draw();
 }
-function aiView(host){
- host.append(heading("AI Legal Assistant","Build a privacy-safe prompt and open ChatGPT. No AI model/API is connected inside this office and no client or case data is sent automatically."));
- const select=E("select");select.setAttribute("aria-label","AI task");for(const x of ["Draft outline","Research questions","Document review checklist","Case preparation checklist"]){const o=E("option","",x);o.value=x;select.append(o)}
- const label=E("label","","Sanitized issue / generic legal question"),input=E("textarea");input.id="legalAiInput";label.htmlFor=input.id;input.maxLength=2500;input.placeholder="Use placeholders. Do not enter client names, addresses, CNR, confidential facts, passwords or documents.";input.rows=5;
- const out=E("textarea");out.readOnly=true;out.rows=8;out.setAttribute("aria-label","Prepared prompt");const prepare=()=>{const issue=input.value.trim();out.value="Task: "+select.value+"\nJurisdiction: India (specify state/court if relevant).\nIssue: "+(issue||"[Describe only the anonymized issue here]")+"\nProvide an outline and questions to verify. Do not invent provisions, judgments or dates; identify uncertainties and recommend checking primary sources. This is drafting/research assistance, not final professional advice."};
- const actions=E("div","legal-actions"),open=E("a","btn light","Open ChatGPT");open.href="https://chatgpt.com/";open.target="_blank";open.rel="noopener noreferrer";actions.append(B("Prepare prompt",prepare,"gold"),B("Copy prompt",async()=>{if(!out.value)prepare();try{await navigator.clipboard.writeText(out.value);message("Prompt copied. Review it before pasting into ChatGPT.")}catch{out.focus();out.select();message("Select and copy the prepared text manually.")}}),open);host.append(select,label,input,actions,out,E("p","legal-muted","The prompt stays local until you copy it and choose to paste/send it yourself."));
-}
 function renderView(){
  if(!ctx)return;const host=$("legalToolContent"),catalog=$("legalCatalog");if(!host||!catalog)return;editor=null;catalog.hidden=!!active;host.hidden=!active;host.replaceChildren();$("legalBack").hidden=!active;const current=modules.find(x=>x.id===active);$("legalSelected").textContent=current?current.name:"All tools";
- try{if(!active){renderCatalog();return}if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(active==="ai")aiView(host);else if(configs[active])genericView(host,active)}
+ try{if(!active){renderCatalog();return}if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
  catch(e){host.append(E("div","legal-empty",e.message||"Unable to load this tool."));message("Please export a backup before changing invalid data.",true)}
 }
-function choose(id){if(!modules.some(x=>x.id===id))id="";active=id;search="";message("");renderView();$("legalWorkspace")?.scrollIntoView({block:"start"})}
-function renderCatalog(){const catalog=$("legalCatalog");catalog.replaceChildren();for(const [label,group] of [["Smart legal gadgets",modules.slice(0,6)],["Professional tools",modules.slice(6)]]){catalog.append(E("h3","",label));const grid=E("div","legal-catalog-grid");for(const m of group){const b=E("button","legal-tile");b.type="button";b.onclick=()=>choose(m.id);const label=E("div");label.append(E("strong","",m.name),E("span","",m.mr),E("small","",m.desc));b.append(label,E("span","legal-arrow","›"));grid.append(b)}catalog.append(grid)}}
-function start(options){if(ctx||!$("legalWorkspace"))return;ctx=options;$("legalBack").onclick=()=>choose("");$("legalHomeShortcut").onclick=()=>{options.showTab("legalWorkspace");choose("")};renderView()}
-window.AOPLegalTools={start,render:renderView};
+function hasTool(id){return modules.some(x=>x.id===id)}
+function dismissEditor(){if(busy)return true;if(!editor)return false;if(confirm("Close this form without saving? / न जतन करता बंद करायचे?")){editor.remove();editor=null}return true}
+function canLeave(){if(busy){message("Saving… please wait.");return false}if(editor&&!confirm("Leave this form without saving? / न जतन करता मागे जायचे?"))return false;return true}
+function choose(id){if(!hasTool(id))id="";if(ctx.navigateTool){ctx.navigateTool(id);return}if(canLeave())setTool(id)}
+function setTool(id){active=hasTool(id)?id:"";search="";message("");renderView()}
+function renderCatalog(){const catalog=$("legalCatalog");catalog.replaceChildren();for(const [label,group] of [["Smart legal gadgets",modules.slice(0,5)],["Professional tools",modules.slice(5)]]){catalog.append(E("h3","",label));const grid=E("div","legal-catalog-grid");for(const m of group){const b=E("button","legal-tile");b.type="button";b.onclick=()=>choose(m.id);const label=E("div");label.append(E("strong","",m.name),E("span","",m.mr),E("small","",m.desc));b.append(label,E("span","legal-arrow","›"));grid.append(b)}catalog.append(grid)}}
+function start(options){if(ctx||!$("legalWorkspace"))return;ctx=options;$("legalBack").onclick=()=>{if(!dismissEditor()){if(ctx.goBack)ctx.goBack();else choose("")}};$("legalHomeShortcut").onclick=()=>options.showTab("legalWorkspace");renderView()}
+window.AOPLegalTools={start,render:renderView,setTool,hasTool,dismissEditor,canLeave};
 })();
+
