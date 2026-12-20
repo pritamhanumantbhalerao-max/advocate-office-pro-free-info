@@ -165,3 +165,6 @@ resetForm();loadSettings();renderDashboard();renderClients();
 
 
 $('publicLogout').onclick=async()=>{await queue;if(failed&&!confirm('Unsaved changes exist. Export backup before signing out. Continue?'))return;const result=await window.officeSupabase.auth.signOut();if(result.error)alert(result.error.message);else location.replace('/');};
+
+// Signal only after all dashboard handlers and initial render complete.
+window.aopOfficeReady=true;
