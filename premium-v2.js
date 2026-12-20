@@ -51,7 +51,7 @@
       caseTitle.textContent=[x.type_name,x.reg_no?String(x.reg_no)+(x.reg_year?"/"+x.reg_year:""):""].filter(Boolean).join(" ")||String(x.cino||"Case");
       const parties=document.createElement("span");parties.textContent=[x.petparty_name,x.resparty_name].filter(Boolean).join(" vs ")||"Parties not recorded";
       const court=document.createElement("span");court.textContent=[x.establishment_name,x.purpose_name].filter(Boolean).join(" · ")||"Court / stage not recorded";
-      row.append(caseTitle,parties,court);target.append(row);
+      row.append(caseTitle,parties,court);if(context.openCase){const open=document.createElement("button");open.type="button";open.className="btn light";open.textContent="Case details";open.onclick=()=>context.openCase(x);row.append(open)}target.append(row);
     }
   }
   function selectDate(date){
@@ -85,7 +85,7 @@
     const navigate=tab=>{context.showTab(tab);window.scrollTo(0,0)};
     $("premiumNewBill").onclick=()=>navigate("newInvoice");
     $("premiumOpenCases").onclick=()=>navigate("caseList");
-    $("premiumOpenDiary").onclick=()=>navigate("caseList");
+    $("premiumOpenDiary").onclick=()=>{navigate("caseList");const details=$("caseDiaryDetails");if(details){details.open=true;details.scrollIntoView({block:"start",behavior:"smooth"})}};
     $("diaryPrev").onclick=()=>moveMonth(-1);
     $("diaryNext").onclick=()=>moveMonth(1);
     $("diaryToday").onclick=()=>{setMonth(current());refresh()};
@@ -94,3 +94,4 @@
   }
   window.AOPPremium={start,refresh};
 })();
+
