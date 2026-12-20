@@ -3,7 +3,7 @@
  const supabase=window.officeSupabase, notice=document.getElementById('loadingNotice');
  try{
   const {data:auth,error:authError}=await supabase.auth.getUser();
-  if(authError||!auth.user||!(await window.verifiedSession())){location.replace('/');return;}
+  if(authError||!auth.user||!(await window.verifiedSession())){location.replace('/login.html');return;}
   const user=auth.user, uid=user.id;
   let {data:row,error}=await supabase.from('practice_state').select('data,revision').eq('user_id',uid).maybeSingle();
   if(error)throw error;
@@ -17,10 +17,10 @@
    const result=await supabase.from('practice_state').update({data,revision:revision+1,updated_at:new Date().toISOString()}).eq('user_id',uid).eq('revision',revision).select('revision').maybeSingle();
    if(result.error)throw result.error;if(!result.data)throw Error('This office was changed on another device. Export Backup, then reload to avoid overwriting changes.');return result.data;
   };
-  supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(session&&session.user.id!==uid)){document.body.classList.add('locked');location.replace('/')}});
+  supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(session&&session.user.id!==uid)){document.body.classList.add('locked');location.replace('/login.html')}});
   window.aopOfficeReady=false;
   const loadError=()=>{notice.textContent='Unable to initialize your office. Refresh to try again.';document.getElementById('loadingActions').hidden=false;};
-  const script=document.createElement('script');script.src='/office-core.js?v=premium-v2';
+  const script=document.createElement('script');script.src='/office-core.js?v=public-guides';
   script.onload=()=>{if(window.aopOfficeReady===true){document.body.classList.remove('locked');notice.hidden=true;}else loadError();};
   script.onerror=loadError;document.body.append(script);
  }catch(e){notice.textContent='Unable to load your private office: '+(e.message||'Please try again.');document.getElementById('loadingActions').hidden=false;}

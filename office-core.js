@@ -164,7 +164,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(
 resetForm();loadSettings();renderDashboard();renderClients();
 
 
-$('publicLogout').onclick=async()=>{await queue;if(failed&&!confirm('Unsaved changes exist. Export backup before signing out. Continue?'))return;const result=await window.officeSupabase.auth.signOut();if(result.error)alert(result.error.message);else location.replace('/');};
+$('publicLogout').onclick=async()=>{await queue;if(failed&&!confirm('Unsaved changes exist. Export backup before signing out. Continue?'))return;const result=await window.officeSupabase.auth.signOut();if(result.error)alert(result.error.message);else location.replace('/login.html');};
 
 // Signal only after all dashboard handlers and initial render complete.
 // Optional visual enhancements. The existing office remains usable if they fail.
