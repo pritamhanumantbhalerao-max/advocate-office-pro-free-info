@@ -23,7 +23,65 @@ function renderPaymentReminders(){const host=$('paymentReminderRows');if(!host)r
 function paymentReminderWhatsApp(id){const x=db.invoices.find(i=>i.id===id);if(!x||!(Number(x.due)>0))return;let phone=String(x.phone||'').replace(/\D/g,'');if(phone.length===10)phone='91'+phone;else if(phone.startsWith('00'))phone=phone.slice(2);if(!/^[1-9]\d{7,14}$/.test(phone)){const host=$('paymentReminderRows');const p=document.createElement('p');p.setAttribute('role','alert');p.textContent='Add a valid client mobile number to the invoice first.';host.prepend(p);return}const clean=v=>String(v||'').replace(/[\r\n*_~`]/g,' ').trim();const due=reminderDateValid(x.dueDate||'')?x.dueDate.split('-').reverse().join('/'):'निर्धारित नाही';const msg=['*'+clean(db.settings.name||'ADVOCATE')+'*','Advocate & Legal Services','────────────────────','','*PAYMENT REMINDER*','वकील फी स्मरणपत्र','','आदरणीय '+clean(x.client)+',','','आपल्या प्रकरणासंदर्भातील व्यावसायिक फीचा तपशील खालीलप्रमाणे आहे.','','*Invoice No.* : '+clean(x.number),'*Due Date* : '+due,'','────────────────────','एकूण फी : '+money(x.total),'जमा रक्कम : '+money(x.received),'','*BALANCE PAYABLE*','*'+money(x.due)+'*','────────────────────','','कृपया उपरोक्त थकित फी लवकरात लवकर जमा करावी, ही विनंती.','','रक्कम यापूर्वी जमा केली असल्यास कृपया या स्मरणपत्राकडे दुर्लक्ष करावे.','','आपल्या सहकार्याबद्दल धन्यवाद.','','*Regards,*','*'+clean(db.settings.name||'Advocate')+'*','Advocate & Legal Services','','_This is a system-generated payment reminder._'].join('\n');window.location.assign('https://wa.me/'+phone+'?text='+encodeURIComponent(msg))}
 function completePaymentReminder(id){const x=db.invoices.find(i=>i.id===id);if(!x)return;x.reminderHistory=Array.isArray(x.reminderHistory)?x.reminderHistory:[];x.reminderHistory.push({date:reminderToday(),scheduled:x.reminderDate,due:x.due});if(x.reminderRepeat>0){const d=new Date(reminderToday()+'T12:00:00');d.setDate(d.getDate()+x.reminderRepeat);x.reminderDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}else delete x.reminderDate;save();renderDashboard()}
 
-function renderDashboard(){renderPaymentReminders();renderHearings();let a=db.invoices.reduce((s,x)=>s+x.total,0),r=db.invoices.reduce((s,x)=>s+x.received,0);$('sInvoiced').textContent=money(a);$('sReceived').textContent=money(r);$('sDue').textContent=money(a-r);$('sCount').textContent=db.invoices.length;$('recentRows').innerHTML=db.invoices.slice(0,6).map(x=>`<tr><td>${esc(x.number)}</td><td>${esc(x.date)}</td><td>${esc(x.client)}</td><td>${money(x.total)}</td><td>${money(x.due)}</td><td><button class="btn light" onclick="viewInvoice('${x.id}')">View</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No invoices yet.</td></tr>'}
+
+function renderLegacyDashboard(){renderPaymentReminders();renderHearings();let a=db.invoices.reduce((s,x)=>s+x.total,0),r=db.invoices.reduce((s,x)=>s+x.received,0);$('sInvoiced').textContent=money(a);$('sReceived').textContent=money(r);$('sDue').textContent=money(a-r);$('sCount').textContent=db.invoices.length;$('recentRows').innerHTML=db.invoices.slice(0,6).map(x=>`<tr><td>${esc(x.number)}</td><td>${esc(x.date)}</td><td>${esc(x.client)}</td><td>${money(x.total)}</td><td>${money(x.due)}</td><td><button class="btn light" onclick="viewInvoice('${x.id}')">View</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No invoices yet.</td></tr>'}
+function homeElem(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el}
+function homeBtn(label,kind,action){const btn=homeElem('button','btn '+kind,label);btn.type='button';btn.onclick=action;return btn}
+function homeNumber(value){const n=Number(value);return Number.isFinite(n)?n:0}
+function homeMoney(rows,key){return rows.reduce((sum,x)=>sum+Math.round(homeNumber(x[key])*100),0)/100}
+function homeDate(d){return caseValidDay(d)?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z')):String(d||'Date not saved')}
+function homeOpenDiary(){showTab('caseList');const details=$('caseDiaryDetails');if(details){details.open=true;details.scrollIntoView({block:'start',behavior:'smooth'})}else window.scrollTo(0,0)}
+function homeGoto(id){showTab(id);window.scrollTo(0,0)}
+function homePaymentReminders(){
+ const host=$('paymentReminderRows'),day=reminderToday(),list=db.invoices.filter(x=>Number(x.due)>0&&reminderDateValid(x.reminderDate||'')).sort((a,b)=>a.reminderDate.localeCompare(b.reminderDate));host.replaceChildren();$('dashPaymentCount').textContent=String(list.length);
+ if(!list.length){host.append(homeElem('div','home-empty','No scheduled payment reminders. Set a reminder from an unpaid invoice.'));return}
+ for(const x of list){
+  const card=homeElem('article','home-payment-card'),top=homeElem('div','home-payment-top'),main=homeElem('div','home-payment-main');main.append(homeElem('strong','',x.client||'Client'),homeElem('span','',x.number||'Invoice'));
+  top.append(main,homeElem('strong','home-payment-amount',money(x.due)));
+  const status=x.reminderDate<day?'Overdue':x.reminderDate===day?'Due today':'Upcoming';
+  const info=homeElem('div','home-payment-status'+(x.reminderDate<=day?' is-due':''),status+' · '+homeDate(x.reminderDate)),actions=homeElem('div','home-payment-actions');
+  for(const [label,action] of [['WhatsApp',()=>paymentReminderWhatsApp(x.id)],['Edit',()=>setPaymentReminder(x.id)],['Mark completed',()=>completePaymentReminder(x.id)]])actions.append(homeBtn(label,'light',action));
+  card.append(top,info,actions);host.append(card)
+ }
+}
+function homeCourtReminders(){
+ const now=today(),next=new Date(now+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);const end=next.toISOString().slice(0,10);
+ const list=(db.ecourtCases||[]).filter(x=>!caseDisposed(x)&&caseValidDay(x.date_next_list)&&x.date_next_list>=now&&x.date_next_list<=end).sort((a,b)=>a.date_next_list.localeCompare(b.date_next_list));
+ const host=$('hearingRows');host.replaceChildren();$('hearingNotice').hidden=false;
+ if(!list.length){host.append(homeElem('div','home-empty','No saved hearings for today or tomorrow.'));return}
+ for(const x of list){
+  const d=new Date(x.date_next_list+'T00:00:00Z'),row=homeElem('article','home-hearing'+(x.date_next_list===now?' is-today':'')),tile=homeElem('div','home-date-tile'),info=homeElem('div','home-hearing-info');
+  tile.append(homeElem('strong','',String(d.getUTCDate()).padStart(2,'0')),homeElem('span','',new Intl.DateTimeFormat('en-IN',{timeZone:'UTC',month:'short'}).format(d)));
+  info.append(homeElem('strong','',(x.date_next_list===now?'Today · ':'Tomorrow · ')+caseTitle(x)),homeElem('span','',[x.petparty_name,x.resparty_name].filter(Boolean).join(' vs ')||'Parties not recorded'),homeElem('span','',[x.establishment_name,x.purpose_name].filter(Boolean).join(' · ')||'Court / stage not recorded'),homeBtn('Case details','light',()=>editLocalCase(x)));
+  row.append(tile,info);host.append(row)
+ }
+}
+function homeRecentInvoices(){
+ const host=$('recentRows');host.replaceChildren();
+ if(!db.invoices.length){host.append(homeElem('div','home-empty','No invoices yet. Create your first fee invoice.'));return}
+ for(const x of db.invoices.slice(0,6)){
+  const row=homeElem('article','home-invoice'),info=homeElem('div','home-invoice-info'),side=homeElem('div','home-invoice-side'),due=homeNumber(x.due),received=homeNumber(x.received),status=due<=0?'Paid':received>0?'Partial':'Unpaid';
+  info.append(homeElem('strong','',x.client||'Client'),homeElem('span','',[x.number,homeDate(x.date)].filter(Boolean).join(' · ')),homeElem('span','home-invoice-meta','Total '+money(homeNumber(x.total))+' · Due '+money(due)));
+  side.append(homeElem('span','home-status'+(status==='Paid'?' is-paid':''),status),homeBtn('View','light',()=>viewInvoice(x.id)));
+  row.append(info,side);host.append(row)
+ }
+}
+function renderHomeV4(){
+ const officeName=String(db.settings?.name||'').trim();$('dashOfficeName').textContent=officeName||'Advocate Office PRO';
+ $('premiumDate').textContent=new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(today()+'T00:00:00Z'));
+ const billed=homeMoney(db.invoices,'total'),received=homeMoney(db.invoices,'received'),due=Math.round((billed-received)*100)/100;
+ $('sInvoiced').textContent=money(billed);$('sReceived').textContent=money(received);$('sDue').textContent=money(due);$('sCount').textContent=String(db.invoices.length);
+ const pct=billed>0?Math.max(0,Math.min(100,Math.round(received/billed*1000)/10)):0;
+ $('dashCollectionRate').textContent=pct+'%';$('dashCollectionProgress').setAttribute('aria-valuenow',String(pct));$('dashCollectionBar').style.width=pct+'%';$('dashCollectionHint').textContent=billed>0?money(received)+' received of '+money(billed):'No billed fees yet';
+ homePaymentReminders();homeCourtReminders();homeRecentInvoices()
+}
+function renderDashboard(){if($('dashboardV4'))renderHomeV4();else renderLegacyDashboard()}
+if($('dashboardV4')){
+ for(const [id,tab] of [['premiumNewBill','newInvoice'],['premiumOpenCases','caseList'],['dashOpenWallet','wallet'],['dashOpenClients','clients'],['dashOpenInvoices','invoices'],['dashFeeInvoices','invoices'],['dashRecentAll','invoices'],['dashBackupSettings','settings']])$(id).onclick=()=>homeGoto(tab);
+ $('dashRemindersDiary').onclick=homeOpenDiary;$('premiumOpenDiary').onclick=homeOpenDiary;
+ $('dashAddCase').disabled=!writable;$('dashAddCase').onclick=()=>{if(!writable)return;homeGoto('caseList');editLocalCase(null)};
+}
+
 async function shareWhatsApp(id){
  const x=db.invoices.find(i=>i.id===id); if(!x)return;
  viewInvoice(id);
