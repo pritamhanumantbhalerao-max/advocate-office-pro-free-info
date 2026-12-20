@@ -136,8 +136,8 @@ function calcView(host){
  select.onchange=draw;draw();
 }
 function renderView(){
- if(!ctx)return;const host=$("legalToolContent"),catalog=$("legalCatalog");if(!host||!catalog)return;editor=null;catalog.hidden=!!active;host.hidden=!active;host.replaceChildren();$("legalBack").hidden=!active;const current=modules.find(x=>x.id===active);$("legalSelected").textContent=current?current.name:"All tools";
- try{if(!active){renderCatalog();return}if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
+ if(!ctx)return;const host=$("legalToolContent"),catalog=$("legalCatalog");if(!host||!catalog)return;editor=null;const direct=!!$("homeLegalGrid");catalog.hidden=direct||!!active;host.hidden=!active;host.replaceChildren();if($("legalBack"))$("legalBack").hidden=direct||!active;const current=modules.find(x=>x.id===active);$("legalSelected").textContent=current?current.name:"All tools";
+ try{if(!active){if(!direct)renderCatalog();return}if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
  catch(e){host.append(E("div","legal-empty",e.message||"Unable to load this tool."));message("Please export a backup before changing invalid data.",true)}
 }
 function hasTool(id){return modules.some(x=>x.id===id)}
@@ -146,7 +146,15 @@ function canLeave(){if(busy){message("Saving… please wait.");return false}if(e
 function choose(id){if(!hasTool(id))id="";if(ctx.navigateTool){ctx.navigateTool(id);return}if(canLeave())setTool(id)}
 function setTool(id){active=hasTool(id)?id:"";search="";message("");renderView()}
 function renderCatalog(){const catalog=$("legalCatalog");catalog.replaceChildren();for(const [label,group] of [["Smart legal gadgets",modules.slice(0,5)],["Professional tools",modules.slice(5)]]){catalog.append(E("h3","",label));const grid=E("div","legal-catalog-grid");for(const m of group){const b=E("button","legal-tile");b.type="button";b.onclick=()=>choose(m.id);const label=E("div");label.append(E("strong","",m.name),E("span","",m.mr),E("small","",m.desc));b.append(label,E("span","legal-arrow","›"));grid.append(b)}catalog.append(grid)}}
-function start(options){if(ctx||!$("legalWorkspace"))return;ctx=options;$("legalBack").onclick=()=>{if(!dismissEditor()){if(ctx.goBack)ctx.goBack();else choose("")}};$("legalHomeShortcut").onclick=()=>options.showTab("legalWorkspace");renderView()}
+function start(options){
+ if(ctx||!$("legalWorkspace"))return;ctx=options;
+ if($("legalBack"))$("legalBack").onclick=()=>{if(!dismissEditor()){if(ctx.goBack)ctx.goBack();else choose("")}};
+ if($("legalHomeShortcut"))$("legalHomeShortcut").onclick=()=>options.showTab("legalWorkspace");
+ const grid=$("homeLegalGrid");
+ if(grid)for(const b of grid.querySelectorAll("[data-legal-tool]")){const id=b.dataset.legalTool;if(hasTool(id))b.onclick=()=>choose(id);else b.disabled=true}
+ renderView();
+}
 window.AOPLegalTools={start,render:renderView,setTool,hasTool,dismissEditor,canLeave};
 })();
+
 

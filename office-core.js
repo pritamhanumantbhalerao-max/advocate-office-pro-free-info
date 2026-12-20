@@ -24,16 +24,17 @@ function canChangeRoute(){return navRoute.page!=='legalWorkspace'||!window.AOPLe
 function renderRoute(route,scroll=0){
  const id=route.page;if(!tabLabels[id]||!$(id))return;
  closeMobileMenu();document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden',p.id!==id));
- document.querySelectorAll('.tab').forEach(b=>{const yes=b.dataset.tab===id;b.classList.toggle('active',yes);if(yes)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- const more=$('mobileMore');if(more)more.classList.toggle('active',!document.querySelector('.mobile-link[data-tab="'+id+'"]'));
+ document.querySelectorAll('.tab').forEach(b=>{const yes=b.dataset.tab===id;b.classList.toggle('active',yes||(id==='legalWorkspace'&&!!$('homeLegalGrid')&&b.dataset.tab==='dashboard'));if(yes)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ const more=$('mobileMore');if(more)more.classList.toggle('active',id!=='legalWorkspace'&&!document.querySelector('.mobile-link[data-tab="'+id+'"]'));
  if(id==='dashboard')renderDashboard();if(id==='invoices')renderInvoices();if(id==='clients')renderClients();if(id==='caseList')renderCaseList();if(id==='officeTools')renderPro();if(id==='wallet')cashRender();
  if(id==='legalWorkspace'){if(window.AOPLegalTools?.setTool)window.AOPLegalTools.setTool(route.tool);else window.AOPLegalTools?.render()}
- const bar=$('officeNavBar');if(bar){bar.hidden=id==='dashboard';$('officeNavLabel').textContent=tabLabels[id]+(route.tool&&id==='legalWorkspace'?' / '+($('legalSelected')?.textContent||''):'');}
+ const bar=$('officeNavBar');if(bar){bar.hidden=id==='dashboard';$('officeNavLabel').textContent=route.tool&&id==='legalWorkspace'?($('legalSelected')?.textContent||'Legal tool'):tabLabels[id];}
  window.scrollTo(0,scroll);
 }
 function navigateOffice(id,tool=''){
  if(!tabLabels[id]||!$(id)||navPending)return;
  if(id!=='legalWorkspace'||!window.AOPLegalTools?.hasTool?.(tool))tool='';
+ if(id==='legalWorkspace'&&!tool&&$('homeLegalGrid'))id='dashboard';
  if(navRoute.page===id&&navRoute.tool===tool){closeMobileMenu();return}
  if(!canChangeRoute())return;
  navScroll.set(navRoute.depth,window.scrollY||0);
@@ -47,7 +48,7 @@ function officeBack(){
  if(navPending)return true;
  if(localBack())return true;
  if(navRoute.depth>0&&history.state?.navSession===navSession){navPending=true;history.back();setTimeout(()=>{navPending=false},500);return true}
- if(navRoute.page!=='dashboard'){navigateOffice(navRoute.tool?'legalWorkspace':'dashboard');return true}
+ if(navRoute.page!=='dashboard'){navigateOffice(navRoute.tool&&!$('homeLegalGrid')?'legalWorkspace':'dashboard');return true}
  return false;
 }
 function initOfficeNavigation(){
@@ -479,5 +480,6 @@ try {
 }catch(e){console.warn('Legal Workspace unavailable',e);if($('legalStatus'))$('legalStatus').textContent='Legal Workspace could not start. Refresh the office.';}
 initOfficeNavigation();
 window.aopOfficeReady=true;
+
 
 
