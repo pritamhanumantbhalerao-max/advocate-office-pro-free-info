@@ -157,7 +157,7 @@ for(const k of ['photo','stamp','signature']){
 function renderHearings(){const now=today(),end=new Date(Date.now()+19800000+86400000).toISOString().slice(0,10);const upcoming=(db.ecourtCases||[]).filter(x=>!caseDisposed(x)&&x.date_next_list>=now&&x.date_next_list<=end).sort((a,b)=>a.date_next_list.localeCompare(b.date_next_list));$('hearingNotice').hidden=upcoming.length===0;$('hearingRows').replaceChildren();for(const x of upcoming){const row=document.createElement('p');row.textContent=x.date_next_list+' · '+(x.type_name||'')+' '+(x.reg_no||'')+' · '+(x.petparty_name||'')+' vs '+(x.resparty_name||'')+' · '+(x.establishment_name||'');$('hearingRows').append(row);}}
 $('liveFetch').disabled=true;$('liveStatus').textContent='Live court API is not connected. Use manual entry, TXT import or the official eCourts portal.';
 const accountText=cloud.permission!=='owner'?'Team · read-only':cloud.access==='owner'?'Owner access':cloud.access==='active'?'Free Forever':'Read-only · access restricted';
-$('accountNotice').textContent=accountText+' · ₹0 · Test release: email not verified; use sample data only';$('planBadge').textContent=accountText;$('adminLink').hidden=!cloud.admin;
+$('accountNotice').textContent=accountText+' · ₹0 · Mobile-verified session · Test release: use sample data only';$('planBadge').textContent=accountText;$('adminLink').hidden=!cloud.admin;
 if(!writable){$('accountNotice').classList.add('readonly-note');document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id||'',txt=(b.textContent||'').trim();if(/^(Save|Add|Delete|Edit|Record|Update|Complete|Reopen|Remove|Import|Restore)/i.test(txt)||/^(save|add|clear|remove|cashAdd|caseAdd|liveFetch|otAdd|proDocAdd|proExpenseAdd)/.test(id)){e.preventDefault();e.stopImmediatePropagation();alert('This workspace is read-only.');}},true);for(const x of document.querySelectorAll('input[type=file]'))x.disabled=true}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
@@ -167,4 +167,14 @@ resetForm();loadSettings();renderDashboard();renderClients();
 $('publicLogout').onclick=async()=>{await queue;if(failed&&!confirm('Unsaved changes exist. Export backup before signing out. Continue?'))return;const result=await window.officeSupabase.auth.signOut();if(result.error)alert(result.error.message);else location.replace('/');};
 
 // Signal only after all dashboard handlers and initial render complete.
+// Optional visual enhancements. The existing office remains usable if they fail.
+try {
+  if(window.AOPPremium){
+    window.AOPPremium.start({getData:()=>db,showTab,today,isDisposed:caseDisposed});
+    const baseDashboard=renderDashboard,baseCases=renderCaseList;
+    const refreshPremium=()=>{try{window.AOPPremium.refresh()}catch(e){console.warn('Premium view refresh failed',e)}};
+    renderDashboard=function(){baseDashboard();refreshPremium()};
+    renderCaseList=function(){baseCases();refreshPremium()};
+  }
+}catch(e){console.warn('Premium view unavailable',e)}
 window.aopOfficeReady=true;
