@@ -5,6 +5,8 @@
   const {data:auth,error:authError}=await supabase.auth.getUser();
   if(authError||!auth.user||!(await window.verifiedSession())){location.replace('/login.html');return;}
   const user=auth.user, uid=user.id;
+  // Old verified users retain their records and can choose a username without another OTP.
+  window.usernameStatus().then(s=>{const link=document.getElementById('usernameSetup');if(link)link.hidden=!!s.username;}).catch(()=>{});
   let {data:row,error}=await supabase.from('practice_state').select('data,revision').eq('user_id',uid).maybeSingle();
   if(error)throw error;
   if(!row){const data=window.blankOffice();data.settings.name=String(user.user_metadata?.display_name||'').slice(0,150);
@@ -25,3 +27,4 @@
   script.onerror=loadError;document.body.append(script);
  }catch(e){notice.textContent='Unable to load your private office: '+(e.message||'Please try again.');document.getElementById('loadingActions').hidden=false;}
 })();
+
