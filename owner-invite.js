@@ -1,0 +1,1 @@
+(()=>{"use strict";const h=new URLSearchParams(location.hash.slice(1));if(h.get("type")==="invite"&&h.has("access_token")&&h.has("refresh_token"))location.replace(location.origin+"/admin.html"+location.hash);})();
