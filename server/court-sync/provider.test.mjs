@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {makeProvider,mapCaseDetails,mergeCourtSnapshot,SOURCE} from "./provider.mjs";
+import {chooseDueCases} from "./trial-policy.mjs";
+const cnr="MHAB000000000001",now="2026-12-21T04:00:00Z",completed="2026-12-21T04:02:00Z";
+const payload={data:{courtCaseData:{cnr,caseStatus:"PENDING",nextHearingDate:"2027-01-12",petitioners:["Example Applicant"],respondents:["Example Respondent"],registrationNumber:"123/2026",courtName:"Sample Civil Court",historyOfCaseHearings:[{hearingDate:"2027-01-12",businessOnDate:"2026-12-21",purposeOfListing:"Evidence"}]},entityInfo:{cnr,nextDateOfHearing:"2027-01-12T00:00:00Z",dateModified:completed}}};
+const snap=mapCaseDetails(cnr,payload,completed);assert.equal(snap.fields.date_next_list,"2027-01-12");assert.equal(snap.fields.purpose_name,"Evidence");
+const old={cino:cnr,date_next_list:"2026-12-21",note:"private note",verifiedAt:"2026-12-20T04:00:00Z",custom:"retain"};const merged=mergeCourtSnapshot(old,snap);assert.equal(merged.record.date_next_list,"2027-01-12");assert.equal(merged.record.note,old.note);assert.equal(merged.record.custom,"retain");assert.equal(merged.record.verifiedAt,old.verifiedAt);assert.equal(merged.record.courtSyncSource,SOURCE);
+assert.throws(()=>mapCaseDetails("MHAB000000000002",payload,completed),/mismatch/);assert.throws(()=>mapCaseDetails(cnr,{data:{courtCaseData:{...payload.data.courtCaseData,nextHearingDate:"2027-02-12"},entityInfo:payload.data.entityInfo}},completed),/Conflicting/);
+assert.equal(mergeCourtSnapshot({...old,date_of_decision:"2026-12-20"},snap).applied,false);assert.equal(mergeCourtSnapshot({...old,caseEditedAt:"2026-12-22T00:00:00Z"},snap).applied,false);
+let fetchCount=0,spent=0,queued=false;
+const fetchImpl=async (url,opts)=>{fetchCount++;if(url.endsWith("bulk-refresh-status"))return new Response(JSON.stringify({data:{results:[{cnr,status:queued?"COMPLETED":"NOT_REQUESTED",requestedAt:now,completedAt:completed}]}}));if(url.endsWith("/refresh")){queued=true;return new Response(JSON.stringify({data:{cnr,status:"QUEUED"}}))}return new Response(JSON.stringify(payload))};
+const disabled=makeProvider({fetchImpl});await assert.rejects(()=>disabled.status(cnr));assert.equal(fetchCount,0);
+const provider=makeProvider({enabled:true,token:"MOCK",reserve:async({cost})=>{if(spent+cost>165)return false;spent+=cost;return true},fetchImpl});
+await provider.enqueue(cnr);const fresh=await provider.detail(cnr,now);assert.equal(fresh.fields.date_next_list,"2027-01-12");assert.equal(spent,165);await assert.rejects(()=>provider.detail(cnr,now),/cap/);assert.equal(spent,165);
+assert.equal(chooseDueCases([old,{cino:"MHAB000000000002",date_of_decision:"2026-12-18"}],"2026-12-21")[0],cnr);assert.equal(chooseDueCases([old],"2026-12-21",{[cnr]:{pending:true}}).length,0);
+console.log("PASS: server disabled by default, exact CNR, validated fresh dates, private notes preserved, spend reservation before paid mock calls, bounded scheduling.");
