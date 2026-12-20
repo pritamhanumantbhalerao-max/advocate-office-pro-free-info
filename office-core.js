@@ -82,18 +82,117 @@ $('ecSave').onclick=()=>{let n=0;for(let {x,sel} of ecPending){if(!sel.value||db
 
 
 function caseDisposed(x){return !!x.date_of_decision&&x.date_of_decision!=='0000-00-00';}
-let caseDateMode='all';
-function renderCaseList(){let a=db.ecourtCases||[],q=$('caseQuery').value.toLowerCase(),f=$('caseFilter').value;let d=a.filter(caseDisposed).length;$('caseCounts').textContent='Total: '+a.length+' | Pending: '+(a.length-d)+' | Disposed: '+d;let rows=$('caseListRows');rows.replaceChildren();a.forEach((x,i)=>{let disposed=caseDisposed(x);let now=new Date(),day=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');if(caseDateMode==='stale'&&x.verifiedAt&&Date.now()-Date.parse(x.verifiedAt)<86400000)return;if(caseDateMode==='today'&&(disposed||x.date_next_list!==day))return;if(caseDateMode==='upcoming'&&(disposed||!x.date_next_list||x.date_next_list<day))return;if(f!=='all'&&f!==(disposed?'disposed':'pending'))return;if(![x.cino,x.type_name,x.reg_no,x.reg_year,x.petparty_name,x.resparty_name,x.establishment_name,x.lpetparty_name,x.lresparty_name].join(' ').toLowerCase().includes(q))return;let tr=document.createElement('tr');for(let v of [x.type_name+' '+x.reg_no+'/'+x.reg_year+' | '+x.cino,x.petparty_name+' vs '+x.resparty_name,x.establishment_name,disposed?'—':x.date_next_list,(disposed?'Disposed: '+(x.disp_name||''):'Pending: '+(x.purpose_name||''))]){let td=document.createElement('td');td.textContent=v||'—';tr.append(td)}let td=document.createElement('td');let detail=document.createElement('button');detail.className='btn light';detail.textContent='Details / Edit';detail.onclick=()=>editLocalCase(x);td.append(detail);let live=document.createElement('button');live.className='btn light';live.textContent='Check Live';live.onclick=()=>{window.open('https://services.ecourts.gov.in/ecourtindia_v6/','_blank','noopener,noreferrer');navigator.clipboard?.writeText(x.cino).catch(()=>{});};td.append(live);let checked=document.createElement('small');checked.style.display='block';checked.textContent=x.verifiedAt?'Manually verified: '+new Date(x.verifiedAt).toLocaleString('en-IN'):'Not manually verified';td.append(checked);for(let [label,name] of [['Bill Applicant',x.petparty_name],['Bill Respondent',x.resparty_name]]){let b=document.createElement('button');b.className='btn light';b.textContent=label;b.onclick=()=>{resetForm();$('clientName').value=name||'';$('caseNo').value=x.type_name+' '+x.reg_no+'/'+x.reg_year;$('court').value=x.establishment_name||'';showTab('newInvoice')};td.append(b)}tr.append(td);rows.append(tr)});}
-$('caseQuery').oninput=renderCaseList;$('caseFilter').onchange=renderCaseList;
+let caseDateMode='all',caseVisibleLimit=24;
+function renderLegacyCaseList(){let a=db.ecourtCases||[],q=$('caseQuery').value.toLowerCase(),f=$('caseFilter').value;let d=a.filter(caseDisposed).length;$('caseCounts').textContent='Total: '+a.length+' | Pending: '+(a.length-d)+' | Disposed: '+d;let rows=$('caseListRows');rows.replaceChildren();a.forEach((x,i)=>{let disposed=caseDisposed(x);let now=new Date(),day=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');if(caseDateMode==='stale'&&x.verifiedAt&&Date.now()-Date.parse(x.verifiedAt)<86400000)return;if(caseDateMode==='today'&&(disposed||x.date_next_list!==day))return;if(caseDateMode==='upcoming'&&(disposed||!x.date_next_list||x.date_next_list<day))return;if(f!=='all'&&f!==(disposed?'disposed':'pending'))return;if(![x.cino,x.type_name,x.reg_no,x.reg_year,x.petparty_name,x.resparty_name,x.establishment_name,x.lpetparty_name,x.lresparty_name].join(' ').toLowerCase().includes(q))return;let tr=document.createElement('tr');for(let v of [x.type_name+' '+x.reg_no+'/'+x.reg_year+' | '+x.cino,x.petparty_name+' vs '+x.resparty_name,x.establishment_name,disposed?'—':x.date_next_list,(disposed?'Disposed: '+(x.disp_name||''):'Pending: '+(x.purpose_name||''))]){let td=document.createElement('td');td.textContent=v||'—';tr.append(td)}let td=document.createElement('td');let detail=document.createElement('button');detail.className='btn light';detail.textContent='Details / Edit';detail.onclick=()=>editLocalCase(x);td.append(detail);let live=document.createElement('button');live.className='btn light';live.textContent='Check Live';live.onclick=()=>{window.open('https://services.ecourts.gov.in/ecourtindia_v6/','_blank','noopener,noreferrer');navigator.clipboard?.writeText(x.cino).catch(()=>{});};td.append(live);let checked=document.createElement('small');checked.style.display='block';checked.textContent=x.verifiedAt?'Manually verified: '+new Date(x.verifiedAt).toLocaleString('en-IN'):'Not manually verified';td.append(checked);for(let [label,name] of [['Bill Applicant',x.petparty_name],['Bill Respondent',x.resparty_name]]){let b=document.createElement('button');b.className='btn light';b.textContent=label;b.onclick=()=>{resetForm();$('clientName').value=name||'';$('caseNo').value=x.type_name+' '+x.reg_no+'/'+x.reg_year;$('court').value=x.establishment_name||'';showTab('newInvoice')};td.append(b)}tr.append(td);rows.append(tr)});}
+
+const caseViews=[['caseAll','all','All dates'],['caseToday','today','Today’s saved hearings'],['caseUpcoming','upcoming','Upcoming saved hearings'],['casePast','past','Past saved dates — verify'],['caseNoDate','nodate','No saved hearing date'],['caseStale','stale','Needs manual verification']];
+function caseValidDay(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s)||s.slice(0,4)<'1900')return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s}
+function caseTitle(x){return [x.type_name,[x.reg_no,x.reg_year].filter(Boolean).join('/')].filter(Boolean).join(' ')||'Case'}
+function caseDateFormat(s){return caseValidDay(s)?new Intl.DateTimeFormat('en-IN',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(s+'T00:00:00Z')):'Not saved'}
+function caseNeedsVerification(x,now=Date.now()){const t=Date.parse(x.verifiedAt);return !Number.isFinite(t)||t>now||now-t>=86400000}
+function caseFiltered(a,{day,mode,status,query,sort,now=Date.now()}){
+ const words=String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const filtered=a.map((x,i)=>({x,i})).filter(({x})=>{
+  const disposed=caseDisposed(x),date=x.date_next_list,valid=caseValidDay(date);
+  if(status!=='all'&&status!==(disposed?'disposed':'pending'))return false;
+  if(mode==='today'&&(disposed||date!==day))return false;
+  if(mode==='upcoming'&&(disposed||!valid||date<day))return false;
+  if(mode==='past'&&(disposed||!valid||date>=day))return false;
+  if(mode==='nodate'&&(disposed||valid))return false;
+  if(mode==='stale'&&!caseNeedsVerification(x,now))return false;
+  const hay=[x.cino,x.type_name,x.reg_no,x.reg_year,caseTitle(x),x.petparty_name,x.resparty_name,x.establishment_name,x.lpetparty_name,x.lresparty_name,x.purpose_name,x.court_no_desg_name].join(' ').toLowerCase();
+  return words.every(w=>/^\d{1,3}$/.test(w)?hay.split(/\D+/).includes(w):hay.includes(w));
+ });
+ const collator=new Intl.Collator('en-IN',{numeric:true,sensitivity:'base'});
+ const rank=x=>caseDisposed(x)?3:!caseValidDay(x.date_next_list)?2:x.date_next_list>=day?0:1;
+ filtered.sort((a,b)=>{if(sort==='recent')return b.i-a.i;if(sort==='case')return collator.compare(caseTitle(a.x),caseTitle(b.x))||a.i-b.i;if(sort==='party')return collator.compare(String(a.x.petparty_name||''),String(b.x.petparty_name||''))||a.i-b.i;const ra=rank(a.x),rb=rank(b.x);return ra-rb||(ra===0?String(a.x.date_next_list).localeCompare(String(b.x.date_next_list)):ra===1?String(b.x.date_next_list).localeCompare(String(a.x.date_next_list)):0)||a.i-b.i;});
+ return filtered.map(v=>v.x);
+}
+function caseElem(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el}
+function caseField(label,value){const field=caseElem('div','case-field');field.append(caseElem('small','',label),caseElem('span','',value||'Not recorded'));return field}
+function caseButton(label,cls,click){const b=caseElem('button','btn '+cls,label);b.type='button';b.onclick=click;return b}
+function caseInvoice(x,name){resetForm();$('clientName').value=name||'';$('caseNo').value=caseTitle(x);$('court').value=x.establishment_name||'';showTab('newInvoice')}
+function caseOfficial(x){
+ const cnr=String(x.cino||'');
+ if(cnr&&navigator.clipboard?.writeText)navigator.clipboard.writeText(cnr).then(()=>{$('caseMessage').textContent='CNR copied. Paste it into the official eCourts portal.'}).catch(()=>{$('caseMessage').textContent='Open eCourts and enter the CNR displayed on the case card.'});
+ window.open('https://services.ecourts.gov.in/ecourtindia_v6/','_blank','noopener,noreferrer');
+}
+function caseCard(x,day){
+ const disposed=caseDisposed(x),date=disposed?x.date_of_decision:x.date_next_list,valid=caseValidDay(date),card=caseElem('article','case-card'),head=caseElem('div','case-card-top'),title=caseElem('div','case-card-title');title.append(caseElem('h3','',caseTitle(x)),caseElem('span','case-cnr',x.cino||'CNR not recorded'));head.append(title,caseElem('span','case-status'+(disposed?' is-disposed':''),disposed?'Disposed':'Pending'));
+ const timing=caseElem('div','case-hearing'+(!disposed&&valid&&date===day?' is-today':!disposed&&valid&&date<day?' is-past':'')),tile=caseElem('div','case-date-tile'),timeText=caseElem('div','case-hearing-text');
+ if(valid){const dt=new Date(date+'T00:00:00Z');tile.append(caseElem('strong','',String(dt.getUTCDate()).padStart(2,'0')),caseElem('span','',new Intl.DateTimeFormat('en-IN',{timeZone:'UTC',month:'short'}).format(dt)));}else{tile.append(caseElem('strong','','—'),caseElem('span','','No date'))}
+ timeText.append(caseElem('small','',disposed?'Disposal date / निकाल तारीख':'Next saved hearing / पुढील तारीख'),caseElem('strong','',caseDateFormat(date)));
+ const note=disposed?'Saved disposal record':!valid?'Add or verify the next hearing date':date===day?'Today · verify with court':date<day?'Past saved date · check next date':'Saved date · verify with court';
+ timeText.append(caseElem('span','case-date-note',note));timing.append(tile,timeText);
+ const parties=caseElem('div','case-parties');parties.append(caseField('Applicant / अर्जदार',x.petparty_name||x.lpetparty_name),caseField('Respondent / प्रतिवादी',x.resparty_name||x.lresparty_name));
+ const meta=caseElem('div','case-meta');meta.append(caseField('Court / न्यायालय',x.establishment_name),caseField(disposed?'Result / निकाल':'Stage / टप्पा',disposed?x.disp_name:x.purpose_name));
+ const verified=Number.isFinite(Date.parse(x.verifiedAt)),checked=caseElem('div','case-verify',verified?'Manually verified: '+new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(new Date(x.verifiedAt))+(caseNeedsVerification(x)?' · verify again':''):'Not manually verified');
+ const actions=caseElem('div','case-actions');actions.append(caseButton(writable?'Details / Edit':'Details','gold',()=>editLocalCase(x)),caseButton('Check eCourts','light',()=>caseOfficial(x)));
+ const billing=caseElem('details','case-billing'),summary=caseElem('summary','','Create fee invoice'),bill=caseElem('div','case-bill-actions');
+ for(const [label,name] of [['Bill applicant',x.petparty_name],['Bill respondent',x.resparty_name]])bill.append(caseButton(label,'light',()=>caseInvoice(x,name)));
+ billing.append(summary,bill);card.append(head,timing,parties,meta,checked,actions,billing);return card;
+}
+function caseSetFilter(mode,status){caseDateMode=mode;if(status!==undefined)$('caseFilter').value=status;caseVisibleLimit=24;renderCaseList()}
+function caseClearFilters(){caseDateMode='all';$('caseQuery').value='';$('caseFilter').value='all';$('caseSort').value='hearing';caseVisibleLimit=24;renderCaseList()}
+function renderCardCaseList(){
+ const a=db.ecourtCases||[],day=today(),pending=a.filter(x=>!caseDisposed(x)),status=$('caseFilter').value;
+ $('caseTotalCount').textContent=String(a.length);$('casePendingCount').textContent=String(pending.length);$('caseTodayCount').textContent=String(pending.filter(x=>x.date_next_list===day).length);$('caseDisposedCount').textContent=String(a.length-pending.length);
+ for(const [id,active] of [['caseMetricAll',status==='all'&&caseDateMode==='all'],['caseMetricPending',status==='pending'&&caseDateMode==='all'],['caseMetricToday',status==='all'&&caseDateMode==='today'],['caseMetricDisposed',status==='disposed'&&caseDateMode==='all']])$(id).setAttribute('aria-pressed',String(active));
+ for(const [id,mode] of caseViews)$(id).setAttribute('aria-pressed',String(caseDateMode===mode));
+ $('caseDateMode').textContent=caseViews.find(v=>v[1]===caseDateMode)?.[2]||'All dates';
+ const list=caseFiltered(a,{day,mode:caseDateMode,status,query:$('caseQuery').value,sort:$('caseSort').value}),rows=$('caseListRows');rows.replaceChildren();
+ $('caseCounts').textContent=(list.length?('Showing '+Math.min(caseVisibleLimit,list.length)+' of '+list.length):'0 matching cases')+' · '+a.length+' saved total';
+ if(!list.length)rows.append(caseElem('div','case-empty',a.length?'No cases match these filters. Clear filters to see all saved cases.':'No cases saved yet. Add a case or import your eCourts list.'));
+ for(const x of list.slice(0,caseVisibleLimit))rows.append(caseCard(x,day));
+ $('caseLoadMore').hidden=list.length<=caseVisibleLimit;$('caseLoadMore').textContent='Show '+Math.min(24,Math.max(0,list.length-caseVisibleLimit))+' more cases';
+}
+function renderCaseList(){if($('caseSort'))renderCardCaseList();else renderLegacyCaseList()}
+$('caseQuery').oninput=()=>{caseVisibleLimit=24;renderCaseList()};$('caseFilter').onchange=()=>{caseVisibleLimit=24;renderCaseList()};
+if($('caseSort')){
+ $('caseSort').onchange=()=>{caseVisibleLimit=24;renderCaseList()};$('caseClear').onclick=caseClearFilters;$('caseLoadMore').onclick=()=>{caseVisibleLimit+=24;renderCaseList()};
+ for(const [id,mode,status] of [['caseMetricAll','all','all'],['caseMetricPending','all','pending'],['caseMetricToday','today','all'],['caseMetricDisposed','all','disposed']])$(id).onclick=()=>caseSetFilter(mode,status);
+ for(const [id,mode] of caseViews)$(id).onclick=()=>caseSetFilter(mode);
+}
 $('caseFile').onchange=async()=>{try{let f=$('caseFile').files[0];if(!f)return;let a=parseEC(await f.text());let m=new Map((db.ecourtCases||[]).map(x=>[x.cino,x]));let old=m.size;for(let x of a)m.set(x.cino,x);db.ecourtCases=[...m.values()];save();renderCaseList();$('caseMessage').textContent=(m.size-old)+' new cases; '+a.length+' records processed. Cloud sync follows existing save process.';}catch(e){$('caseMessage').textContent='Import error: '+e.message;}finally{$('caseFile').value='';}};
 
 
-function editLocalCase(x){let existing=!!x;let v=x?{...x}:{};let dlg=document.createElement('dialog');dlg.style.cssText='max-width:650px;width:92%;max-height:85vh;overflow:auto;border:1px solid #aaa;border-radius:12px;padding:20px';let h=document.createElement('h2');h.textContent=existing?'Case Details / प्रकरण माहिती':'Add Case';dlg.append(h);let fields=[['cino','CNR'],['type_name','Case Type'],['reg_no','Registration No.'],['reg_year','Year'],['petparty_name','Applicant'],['resparty_name','Respondent'],['establishment_name','Court'],['court_no_desg_name','Judge / Court No.'],['date_next_list','Next Hearing'],['purpose_name','Stage'],['date_of_decision','Disposal Date'],['disp_name','Disposal Result'],['note','Notes']];let inputs={};for(let [k,label] of fields){let div=document.createElement('div');div.className='field';let l=document.createElement('label');l.textContent=label;let inp=document.createElement('input');inp.value=v[k]??'';if(k.startsWith('date_'))inp.type='date';if(k==='cino'&&existing)inp.readOnly=true;div.append(l,inp);dlg.append(div);inputs[k]=inp;}let saveBtn=document.createElement('button');saveBtn.className='btn gold';saveBtn.textContent='Save Case';saveBtn.onclick=()=>{for(let [k] of fields)v[k]=inputs[k].value.trim();v.cino=v.cino.toUpperCase();if(!/^[A-Z0-9]{16}$/.test(v.cino)){alert('Enter valid 16 character CNR');return;}let a=db.ecourtCases||[];if(!existing&&a.some(y=>y.cino===v.cino)){alert('CNR already exists');return;}db.ecourtCases=existing?a.map(y=>y.cino===v.cino?v:y):[...a,v];save();renderCaseList();dlg.close();};let verify=document.createElement('label');let tick=document.createElement('input');tick.type='checkbox';verify.append(tick,document.createTextNode(' I checked these details on official eCourts today'));dlg.append(verify);let originalSave=saveBtn.onclick;saveBtn.onclick=()=>{if(tick.checked)v.verifiedAt=new Date().toISOString();originalSave();};let cancel=document.createElement('button');cancel.className='btn light';cancel.textContent='Close';cancel.onclick=()=>dlg.close();dlg.append(saveBtn,cancel);dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();}
+function editLocalCase(x){
+ const existing=!!x,v=x?{...x}:{},dlg=document.createElement('dialog');dlg.className='case-editor-v3';dlg.setAttribute('aria-labelledby','caseEditorTitle');
+ // Keep the previous shell's sizing if it was cached before the new styles arrived.
+ if(!$('caseSort'))dlg.style.cssText='max-width:650px;width:92%;max-height:85vh;overflow:auto;border:1px solid #aaa;border-radius:12px;padding:20px';
+ const head=caseElem('div','case-editor-head'),heading=caseElem('h2','',existing?'Case details / प्रकरण माहिती':'Add case / नवीन प्रकरण');heading.id='caseEditorTitle';const close=caseButton('Close','light',()=>{if(!busy)dlg.close()});head.append(heading,close);dlg.append(head);
+ const body=caseElem('div','case-editor-body'),inputs={};let busy=false;
+ const groups=[
+ ['Case identification / प्रकरण क्रमांक',[['cino','CNR'],['type_name','Case type'],['reg_no','Registration no.'],['reg_year','Year']]],
+ ['Parties / पक्षकार',[['petparty_name','Applicant / अर्जदार'],['resparty_name','Respondent / प्रतिवादी']]],
+ ['Court and hearing / न्यायालय व तारीख',[['establishment_name','Court / न्यायालय'],['court_no_desg_name','Judge / Court no.'],['date_next_list','Next hearing / पुढील तारीख'],['purpose_name','Stage / टप्पा']]],
+ ['Disposal and notes / निकाल व नोंदी',[['date_of_decision','Disposal date'],['disp_name','Disposal result'],['note','Private notes / नोंदी']]]];
+ for(const [name,fields] of groups){const section=caseElem('section','case-editor-section'),grid=caseElem('div','case-editor-grid');section.append(caseElem('h3','',name));for(const [k,label] of fields){const div=caseElem('div','field'+(['cino','establishment_name','note'].includes(k)?' case-editor-wide':'')),l=caseElem('label','',label),inp=document.createElement(k==='note'?'textarea':'input');inp.id='caseEditorField-'+k;l.htmlFor=inp.id;inp.value=v[k]??'';if(k.startsWith('date_')){inp.type='date';inp.value=caseValidDay(v[k])?v[k]:'';}if(k==='cino'){inp.maxLength=16;inp.autocomplete='off';inp.placeholder='16-character CNR';if(existing)inp.readOnly=true;}if(k==='reg_year')inp.inputMode='numeric';if(!writable)inp.readOnly=true;div.append(l,inp);grid.append(div);inputs[k]=inp;}section.append(grid);body.append(section);}
+ const verify=caseElem('label','case-editor-check'),tick=document.createElement('input');tick.type='checkbox';tick.disabled=!writable;verify.append(tick,document.createTextNode('I checked these details on the official eCourts portal today.'));body.append(verify);dlg.append(body);
+ const message=caseElem('p','case-editor-message');message.setAttribute('role','status');dlg.append(message);
+ const foot=caseElem('div','case-editor-footer'),cancel=caseButton('Cancel','light',()=>{if(!busy)dlg.close()}),saveBtn=caseButton('Save Case','gold',async()=>{
+  if(busy||!writable)return;if(failed){message.textContent='Cloud save unavailable. Download Backup before reloading.';return}
+  for(const [k,inp] of Object.entries(inputs)){// Preserve a legacy invalid date unless the user actually changes it.
+   if(k.startsWith('date_')&&existing&&!caseValidDay(x[k])&&!inp.value&&!inp.dataset.edited)continue;
+   v[k]=inp.value.trim();
+  }
+  v.cino=String(v.cino||'').toUpperCase();if(!/^[A-Z0-9]{16}$/.test(v.cino)){message.textContent='Enter a valid 16-character CNR.';inputs.cino.focus();return}
+  const a=db.ecourtCases||[];if(!existing&&a.some(y=>y.cino===v.cino)){message.textContent='This CNR already exists.';return}if(existing&&!a.some(y=>y.cino===v.cino)){message.textContent='This case is no longer available. Close and refresh.';return}
+  if(tick.checked)v.verifiedAt=new Date().toISOString();
+  busy=true;close.disabled=cancel.disabled=saveBtn.disabled=true;message.textContent='Saving…';db.ecourtCases=existing?a.map(y=>y.cino===v.cino?v:y):[...a,v];save();await queue;busy=false;close.disabled=cancel.disabled=false;
+  renderCaseList();if(failed){message.textContent='Cloud save failed. Changes are in this session only. Download Backup before reloading.';return}saveBtn.disabled=false;dlg.close();$('caseMessage').textContent='Case saved / प्रकरण जतन झाले.';
+ });
+ for(const k of ['date_next_list','date_of_decision'])inputs[k].addEventListener('input',()=>{inputs[k].dataset.edited='1'});
+ if(writable)foot.append(cancel,saveBtn);else foot.append(cancel);dlg.append(foot);dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
+}
 $('caseAdd').onclick=()=>editLocalCase(null);
 $('caseExport').onclick=()=>{let b=new Blob([JSON.stringify((db.ecourtCases||[]).map(x=>JSON.stringify(x)))],{type:'text/plain'});let u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='myCases.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+if(!$('caseSort')){
 for(let [id,mode,label] of [['caseToday','today','Today'],['caseUpcoming','upcoming','Upcoming'],['caseAll','all','All dates']])$(id).onclick=()=>{caseDateMode=mode;$('caseDateMode').textContent=label;renderCaseList();};
 
 $('caseStale').onclick=()=>{caseDateMode='stale';$('caseDateMode').textContent='Needs manual verification (24 hours)';renderCaseList();};
+
+}
 
 function proDownload(name,data,type){let u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 
@@ -253,7 +352,7 @@ $('publicLogout').onclick=async()=>{await queue;if(failed&&!confirm('Unsaved cha
 // Optional visual enhancements. The existing office remains usable if they fail.
 try {
   if(window.AOPPremium){
-    window.AOPPremium.start({getData:()=>db,showTab,today,isDisposed:caseDisposed});
+    window.AOPPremium.start({getData:()=>db,showTab,today,isDisposed:caseDisposed,openCase:editLocalCase});
     const baseDashboard=renderDashboard,baseCases=renderCaseList;
     const refreshPremium=()=>{try{window.AOPPremium.refresh()}catch(e){console.warn('Premium view refresh failed',e)}};
     renderDashboard=function(){baseDashboard();refreshPremium()};
@@ -261,3 +360,4 @@ try {
   }
 }catch(e){console.warn('Premium view unavailable',e)}
 window.aopOfficeReady=true;
+
