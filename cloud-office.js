@@ -22,9 +22,10 @@
   supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(session&&session.user.id!==uid)){document.body.classList.add('locked');location.replace('/login.html')}});
   window.aopOfficeReady=false;
   const loadError=()=>{notice.textContent='Unable to initialize your office. Refresh to try again.';document.getElementById('loadingActions').hidden=false;};
-  const script=document.createElement('script');script.src='/office-core.js?v=wallet-v3';
+  const script=document.createElement('script');script.src='/office-core.js?v=cases-v3';
   script.onload=()=>{if(window.aopOfficeReady===true){document.body.classList.remove('locked');notice.hidden=true;}else loadError();};
   script.onerror=loadError;document.body.append(script);
  }catch(e){notice.textContent='Unable to load your private office: '+(e.message||'Please try again.');document.getElementById('loadingActions').hidden=false;}
 })();
+
 
