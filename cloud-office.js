@@ -3,7 +3,7 @@
  const supabase=window.officeSupabase, notice=document.getElementById('loadingNotice');
  try{
   const {data:auth,error:authError}=await supabase.auth.getUser();
-  if(authError||!auth.user){location.replace('/');return;}
+  if(authError||!auth.user||!(await verifiedSession())){location.replace('/');return;}
   const user=auth.user, uid=user.id;
   let {data:row,error}=await supabase.from('practice_state').select('data,revision').eq('user_id',uid).maybeSingle();
   if(error)throw error;
