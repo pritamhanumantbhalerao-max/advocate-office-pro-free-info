@@ -48,8 +48,8 @@
     for(const x of cases){
       const row=document.createElement("article");row.className="agenda-case";
       const caseTitle=document.createElement("strong");
-      caseTitle.textContent=[x.type_name,x.reg_no?String(x.reg_no)+(x.reg_year?"/"+x.reg_year:""):""].filter(Boolean).join(" ")||String(x.cino||"Case");
-      const parties=document.createElement("span");parties.textContent=[x.petparty_name,x.resparty_name].filter(Boolean).join(" vs ")||"Parties not recorded";
+      caseTitle.textContent=window.AOPCaseSearch?.parties(x)||[x.petparty_name,x.resparty_name].filter(Boolean).join(" vs ")||"Parties not recorded";
+      const parties=document.createElement("span");parties.textContent=window.AOPCaseSearch?.distinct(x)||[x.type_name,x.reg_no,x.reg_year,x.cino].filter(Boolean).join(" · ");
       const court=document.createElement("span");court.textContent=[x.establishment_name,x.purpose_name].filter(Boolean).join(" · ")||"Court / stage not recorded";
       row.append(caseTitle,parties,court);if(context.openCase){const open=document.createElement("button");open.type="button";open.className="btn light";open.textContent="Case details";open.onclick=()=>context.openCase(x);row.append(open)}target.append(row);
     }
@@ -94,4 +94,5 @@
   }
   window.AOPPremium={start,refresh};
 })();
+
 

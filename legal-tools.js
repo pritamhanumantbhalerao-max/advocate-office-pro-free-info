@@ -12,7 +12,7 @@ const modules=[
  {id:"diary",name:"Legal Diary",mr:"खाजगी नोंदी",desc:"Case-related diary and private notes.",mark:"10"},
 ];
 const f=(key,label,type="text",required=false,extra={})=>({key,label,type,required,...extra});
-const ref=f("caseRef","Case / CNR reference","case");
+const ref=f("caseRef","Party name / Case reference","case");
 const note=f("notes","Notes / नोंदी","textarea",false,{max:4000});
 const title=f("title","Title / विषय","text",true);
 const status=(values)=>f("status","Status","select",true,{options:values});
@@ -59,24 +59,43 @@ function exportRecords(key,config){const data=[config.fields.map(x=>x.label),...
 function createField(spec,value,formId){
  const wrap=E("div","legal-field"),label=E("label","",spec.label),el=E(spec.type==="textarea"?"textarea":spec.type==="select"?"select":"input");el.id=formId+"-"+spec.key;label.htmlFor=el.id;
  if(spec.type==="select"){for(const v of spec.options){const o=E("option","",v);o.value=v;el.append(o)}}else if(spec.type!=="textarea"){el.type=spec.type==="case"?"text":spec.type}
- if(spec.type==="case"){el.setAttribute("list","legalCaseOptions");}
  if(spec.type==="textarea"){el.rows=spec.key==="body"?12:4;wrap.classList.add("legal-field-wide")}
  if(spec.type==="text"||spec.type==="case"||spec.type==="textarea")el.maxLength=spec.max||240;
  if(spec.required)el.required=true;
  if(spec.type==="text"||spec.type==="textarea"||spec.type==="case")el.value=safeString(value,spec.max||240);else if(spec.type==="date")el.value=validDay(value)?value:"";else if(spec.type==="time")el.value=/^\d\d:\d\d$/.test(value||"")?value:"";else el.value=spec.options.includes(value)?value:spec.options[0];
- wrap.append(label,el);return {wrap,el};
+ wrap.append(label,el);if(spec.type==="case")bindCasePicker(el,wrap,value);return {wrap,el};
 }
-function datalist(){
- const list=E("datalist");list.id="legalCaseOptions";for(const c of (ctx.getData().ecourtCases||[]).slice(0,1000)){if(!c||!c.cino)continue;const o=E("option");o.value=String(c.cino);o.label=[c.type_name,c.reg_no,c.reg_year,c.petparty_name].filter(Boolean).join(" ");list.append(o)}return list;
+function cases(){return Array.isArray(ctx.getData().ecourtCases)?ctx.getData().ecourtCases.filter(c=>c&&c.cino):[]}
+function caseForRef(value){return cases().find(c=>String(c.cino).toUpperCase()===String(value??"").trim().toUpperCase())}
+function partyDisplay(c){return window.AOPCaseSearch?.parties(c)||[c.petparty_name,c.resparty_name].filter(Boolean).join(" vs ")||"Parties not recorded"}
+function referenceDisplay(value){const c=caseForRef(value);return c?(window.AOPCaseSearch?.label(c)||[partyDisplay(c),c.cino].join(" · ")):String(value??"")}
+function bindCasePicker(input,container,value){
+ const initial=caseForRef(value);let picked=initial?String(initial.cino):"",pickedLabel=initial?referenceDisplay(picked):"";
+ input.placeholder="Search applicant or respondent name";input.autocomplete="off";input.maxLength=1000;
+ input.value=pickedLabel||safeString(value,240);
+ const list=E("div","case-picker-results");list.hidden=true;list.setAttribute("aria-label","Matching saved cases");
+ const hint=E("p","case-picker-help","Search by either party name. Choose a result to link the case; other text is kept as a manual reference.");
+ function draw(){
+  const q=input.value.trim();list.replaceChildren();
+  if(picked&&q===pickedLabel){list.hidden=true;return}
+  picked="";pickedLabel="";
+  const result=window.AOPCaseSearch?.find(cases(),q,"all",10)||cases().filter(c=>referenceDisplay(c.cino).toLowerCase().includes(q.toLowerCase())).slice(0,10);
+  if(!result.length){list.hidden=true;return}
+  for(const c of result){const opt=E("button","case-picker-option");opt.type="button";opt.append(E("strong","",partyDisplay(c)),E("small","",window.AOPCaseSearch?.distinct(c)||String(c.cino)));opt.onclick=()=>{picked=String(c.cino);pickedLabel=referenceDisplay(picked);input.value=pickedLabel;list.hidden=true;input.focus()};list.append(opt)}
+  list.hidden=false;
+ }
+ input.oninput=draw;input.onfocus=draw;input.onkeydown=e=>{if(e.key==="Escape")list.hidden=true};
+ input.legalReference=()=>{const q=input.value.trim();if(picked&&q===pickedLabel)return picked;const existing=caseForRef(q);return existing?String(existing.cino):q.slice(0,240)};
+ container.append(hint,list);return input;
 }
 function heading(name,desc){const head=E("div","legal-view-head");head.append(E("h2","",name),E("p","legal-muted",desc));return head}
 function appendEmpty(host,txt){host.append(E("div","legal-empty",txt))}
 function editForm(host,key,config,record=null){
  if(!ctx.canWrite)return;const form=E("form","legal-editor"),titleEl=E("h3","",record?"Edit "+config.label:"New "+config.label);form.append(titleEl);
- const fields=E("div","legal-form-grid"),inputs={};for(const spec of config.fields){const def=record?.[spec.key]??(spec.key==="date"&&["diary","planner","appointment"].includes(key)?ctx.today():""),field=createField(spec,def,"legalEdit");fields.append(field.wrap);inputs[spec.key]=field.el}form.append(fields,datalist());
+ const fields=E("div","legal-form-grid"),inputs={};for(const spec of config.fields){const def=record?.[spec.key]??(spec.key==="date"&&["diary","planner","appointment"].includes(key)?ctx.today():""),field=createField(spec,def,"legalEdit");fields.append(field.wrap);inputs[spec.key]=field.el}form.append(fields);
  if(key==="draft"){const b=B("Use selected outline",()=>{if(inputs.body.value.trim()&&!confirm("Replace the current draft text with the selected outline?"))return;inputs.body.value=templates[inputs.kind.value]||templates.Other});form.append(b)}
  const buttons=E("div","legal-actions"),submit=E("button","btn gold","Save "+config.label);submit.type="submit";buttons.append(submit,B("Cancel",()=>{form.remove();editor=null}));form.append(buttons);editor=form;
- form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity()||busy)return;const next={id:record?.id||uid(),updatedAt:new Date().toISOString()};for(const spec of config.fields){const v=inputs[spec.key].value.trim();if(spec.required&&!v){message("Complete "+spec.label,true);return}next[spec.key]=v.slice(0,spec.max||6000)}
+ form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity()||busy)return;const next={id:record?.id||uid(),updatedAt:new Date().toISOString()};for(const spec of config.fields){const input=inputs[spec.key],v=spec.type==="case"&&input.legalReference?input.legalReference():input.value.trim();if(spec.required&&!v){message("Complete "+spec.label,true);return}next[spec.key]=v.slice(0,spec.max||6000)}
  submit.disabled=true;const ok=await update(key,list=>record?list.map(x=>x.id===record.id?next:x):[next,...list]);submit.disabled=false;if(ok){form.remove();editor=null;renderView()}};
  host.prepend(form);form.scrollIntoView({block:"nearest",behavior:"smooth"});inputs[config.fields[0].key].focus();
 }
@@ -85,7 +104,7 @@ function recordCard(key,config,record){
  if(record.status)top.append(E("span","legal-tag",record.status));card.append(top);
  if(key==="limitation"&&record.status==="Pending"){const d=dayDiff(record.date,ctx.today());if(d!==null)card.append(E("div","legal-deadline"+(d<=0?" is-urgent":""),d===0?"Due today":d<0?Math.abs(d)+" calendar day(s) past the recorded deadline":d+" calendar day(s) remaining"))}
  const details=E("div","legal-record-grid");
- for(const spec of config.fields){if(["title","status"].includes(spec.key)||!record[spec.key])continue;const item=E("div");item.append(E("small","",spec.label),E("span","",spec.type==="date"?dateLabel(record[spec.key]):String(record[spec.key]).slice(0,spec.type==="textarea"?180:300)+(spec.type==="textarea"&&String(record[spec.key]).length>180?"…":"")));details.append(item)}
+ for(const spec of config.fields){if(["title","status"].includes(spec.key)||!record[spec.key])continue;const item=E("div");item.append(E("small","",spec.label),E("span","",spec.type==="date"?dateLabel(record[spec.key]):spec.type==="case"?referenceDisplay(record[spec.key]).slice(0,430):String(record[spec.key]).slice(0,spec.type==="textarea"?180:300)+(spec.type==="textarea"&&String(record[spec.key]).length>180?"…":"")));details.append(item)}
  card.append(details);const actions=E("div","legal-actions");
  if(key==="draft")actions.append(B("Download draft",()=>download("legal-draft-"+record.id+".txt",record.body||"")));
  if(ctx.canWrite){actions.append(B("Edit",()=>{editor?.remove();editForm($("legalEditorHost"),key,config,record)}));if(config.complete&&record.status!==config.complete)actions.append(B(config.complete==="Filed"?"Mark filed":config.complete==="Collected"?"Mark collected":config.complete==="Closed"?"Mark closed":"Mark completed",async()=>{if(await update(key,list=>list.map(x=>x.id===record.id?{...x,status:config.complete,updatedAt:new Date().toISOString()}:x)))renderView()}));actions.append(B("Delete",async()=>{if(confirm("Delete this "+config.label.toLowerCase()+"?")&&await update(key,list=>list.filter(x=>x.id!==record.id)))renderView()},"danger"));}
@@ -93,23 +112,23 @@ function recordCard(key,config,record){
 }
 function genericView(host,key){
  const config=configs[key];host.append(heading(modules.find(x=>x.id===key).name,config.intro));
- const tools=E("div","legal-toolbar"),q=E("input");q.type="search";q.placeholder="Search saved "+config.label.toLowerCase()+"s";q.value=search;q.setAttribute("aria-label",q.placeholder);
+ const tools=E("div","legal-toolbar"),q=E("input");q.type="search";q.placeholder="Search by party name or "+config.label.toLowerCase();q.value=search;q.setAttribute("aria-label",q.placeholder);
  if(ctx.canWrite)tools.append(B("+ New "+config.label,()=>{editor?.remove();editForm($("legalEditorHost"),key,config)},"gold"));tools.append(q,B("Export CSV",()=>exportRecords(key,config)));host.append(tools);
  const formHost=E("div");formHost.id="legalEditorHost";host.append(formHost);const list=E("div","legal-record-list");host.append(list);
- function refresh(){const raw=rows(key),term=q.value.toLowerCase().trim();search=q.value;const data=raw.filter(r=>!term||config.fields.some(f=>String(r[f.key]??"").toLowerCase().includes(term)));data.sort((a,b)=>config.sort?(String(a[config.sort]||"9999").localeCompare(String(b[config.sort]||"9999"))*(config.newest?-1:1)):String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));list.replaceChildren();if(!data.length)appendEmpty(list,raw.length?"No matching records.":"No "+config.label.toLowerCase()+" records yet.");for(const r of data)list.append(recordCard(key,config,r))}
+ function refresh(){const raw=rows(key),term=q.value.toLowerCase().trim();search=q.value;const data=raw.filter(r=>!term||config.fields.some(f=>String(r[f.key]??"").toLowerCase().includes(term)||(f.type==="case"&&caseForRef(r[f.key])&&(window.AOPCaseSearch?.score(caseForRef(r[f.key]),q.value,"all")||0)>0)));data.sort((a,b)=>config.sort?(String(a[config.sort]||"9999").localeCompare(String(b[config.sort]||"9999"))*(config.newest?-1:1)):String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));list.replaceChildren();if(!data.length)appendEmpty(list,raw.length?"No matching records.":"No "+config.label.toLowerCase()+" records yet.");for(const r of data)list.append(recordCard(key,config,r))}
  q.oninput=refresh;refresh();
 }
 const standardTasks=["Vakalatnama / authority","Client documents","Evidence and exhibit list","Pleadings / application","Arguments and hearing preparation"];
 function prepView(host){
- host.append(heading("Case Preparation","Choose a saved case or enter a case reference. Customize the checklist and record actual preparation privately."));
- const controls=E("div","legal-toolbar"),input=E("input");input.placeholder="Case CNR / reference";input.setAttribute("aria-label","Case reference");input.setAttribute("list","legalCaseOptions");input.maxLength=150;input.value=selectedPrep;
- const set=()=>{selectedPrep=input.value.trim();if(selectedPrep)renderView();else message("Enter a case reference.",true)};
- controls.append(input,B("Open checklist",set,"gold"));input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();set()}};host.append(controls,datalist());
- const saved=rows("preparation");if(saved.length){const list=E("div","legal-actions");for(const r of saved.slice(0,25))list.append(B(r.caseRef||"Checklist",()=>{selectedPrep=r.caseRef;renderView()}));host.append(list)}
+ host.append(heading("Case Preparation","Search by party name and choose a saved case, or enter a manual reference. Customize the checklist privately."));
+ const controls=E("div","legal-toolbar"),picker=E("div","case-picker"),input=E("input");input.setAttribute("aria-label","Party name / case reference");picker.append(input);bindCasePicker(input,picker,selectedPrep);
+ const set=()=>{selectedPrep=input.legalReference();if(selectedPrep)renderView();else message("Choose a case or enter a case reference.",true)};
+ controls.append(picker,B("Open checklist",set,"gold"));const pickerKey=input.onkeydown;input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();set()}else pickerKey?.(e)};host.append(controls);
+ const saved=rows("preparation");if(saved.length){const list=E("div","legal-actions");for(const r of saved.slice(0,25))list.append(B(referenceDisplay(r.caseRef)||"Checklist",()=>{selectedPrep=r.caseRef;renderView()}));host.append(list)}
  if(!selectedPrep){appendEmpty(host,"Select or enter a case first.");return}
  const record=saved.find(x=>x.caseRef===selectedPrep);if(!record){appendEmpty(host,"No checklist has been started for this case.");if(ctx.canWrite)host.append(B("Start checklist",async()=>{if(await update("preparation",list=>list.some(x=>x.caseRef===selectedPrep)?list:[{id:uid(),caseRef:selectedPrep,tasks:standardTasks.map(label=>({id:uid(),label,done:false}))},...list]))renderView()},"gold"));return}
  const tasks=Array.isArray(record.tasks)?record.tasks.filter(t=>t&&typeof t.id==="string"&&typeof t.label==="string"):[],count=tasks.filter(t=>t.done===true).length,pct=tasks.length?Math.round(count/tasks.length*100):0;
- const card=E("div","legal-record"),line=E("div","legal-record-top");line.append(E("strong","",record.caseRef),E("span","legal-tag",pct+"% ready"));card.append(line);const bar=E("div","legal-progress"),fill=E("span");fill.style.width=pct+"%";bar.setAttribute("role","progressbar");bar.setAttribute("aria-valuenow",String(pct));bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax","100");bar.setAttribute("aria-label","Preparation progress");bar.append(fill);card.append(bar);
+ const card=E("div","legal-record"),line=E("div","legal-record-top");line.append(E("strong","",referenceDisplay(record.caseRef)),E("span","legal-tag",pct+"% ready"));card.append(line);const bar=E("div","legal-progress"),fill=E("span");fill.style.width=pct+"%";bar.setAttribute("role","progressbar");bar.setAttribute("aria-valuenow",String(pct));bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax","100");bar.setAttribute("aria-label","Preparation progress");bar.append(fill);card.append(bar);
  const modify=async fn=>{if(await update("preparation",list=>list.map(x=>x.id===record.id?{...x,tasks:fn(tasks.slice())}:x)))renderView()};
  for(const t of tasks){const row=E("div","legal-check-row"),label=E("label"),check=E("input");check.type="checkbox";check.checked=t.done===true;check.disabled=!ctx.canWrite;check.onchange=()=>modify(arr=>arr.map(x=>x.id===t.id?{...x,done:check.checked}:x));label.append(check,E("span","",t.label));row.append(label);if(ctx.canWrite)row.append(B("Remove",()=>{if(confirm("Remove this checklist item?"))modify(arr=>arr.filter(x=>x.id!==t.id))}));card.append(row)}
  if(ctx.canWrite){const add=E("div","legal-toolbar"),task=E("input");task.placeholder="New checklist item";task.maxLength=200;task.setAttribute("aria-label","New checklist item");add.append(task,B("Add item",()=>{const label=task.value.trim();if(label&&tasks.length<80)modify(arr=>[...arr,{id:uid(),label,done:false}]);else message("Enter an item (maximum 80 items).",true)},"gold"));card.append(add)}
@@ -156,5 +175,6 @@ function start(options){
 }
 window.AOPLegalTools={start,render:renderView,setTool,hasTool,dismissEditor,canLeave};
 })();
+
 
 
