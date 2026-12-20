@@ -310,6 +310,69 @@ if($('caseSort')){
 $('caseFile').onchange=async()=>{try{let f=$('caseFile').files[0];if(!f)return;let a=parseEC(await f.text());let m=new Map((db.ecourtCases||[]).map(x=>[x.cino,x]));let old=m.size;for(let x of a)m.set(x.cino,mergeImportedCase(m.get(x.cino),x));db.ecourtCases=[...m.values()];save();renderCaseList();$('caseMessage').textContent=(m.size-old)+' new cases; '+a.length+' records processed. Cloud sync follows existing save process.';}catch(e){$('caseMessage').textContent='Import error: '+e.message;}finally{$('caseFile').value='';}};
 
 
+// Android receives ONLY the user's consented, explicitly chosen My Cases
+// document. The browser version continues to support ordinary file import.
+const COURT_EXPORT_MAX=5_000_000,COURT_EXPORT_B64_MAX=Math.ceil(COURT_EXPORT_MAX/3)*4;
+let courtNativeTransfer=null,courtNativeConnected=false;
+function courtImportOwner(){return !failed&&writable&&window.aopOfficeReady===true&&!document.body.classList.contains('locked')&&typeof cloud.userId==='string'?cloud.userId:null}
+window.aopCourtImportContext=courtImportOwner;
+function deviceLinkStatus(owner,connected,message){
+ if(owner!==courtImportOwner())return false;
+ courtNativeConnected=!!connected;
+ const panel=$('courtDeviceLink');if(!panel)return false;panel.hidden=false;
+ $('courtDeviceSync').setAttribute('aria-disabled',String(!courtNativeConnected));$('courtDeviceDisconnect').setAttribute('aria-disabled',String(!courtNativeConnected));
+ $('courtDeviceStatus').textContent=String(message||'Not connected').slice(0,240);return true;
+}
+window.aopCourtImportNativeStatus=deviceLinkStatus;
+for(const id of ['courtDeviceConnect','courtDeviceSync','courtDeviceDisconnect'])if($(id))$(id).onclick=e=>{if(!courtImportOwner()||$(id).getAttribute('aria-disabled')==='true')e.preventDefault()};
+function cleanExportCase(x){
+ // Import court metadata only, never overwrite office-specific notes, representation,
+ // verification timestamps, invoices, or user records from a foreign export.
+ const y={cino:x.cino};
+ for(const key of ['petparty_name','resparty_name','lpetparty_name','lresparty_name','type_name','reg_no','reg_year','establishment_name','court_no_desg_name','purpose_name','disp_name','fil_no','fil_year','date_of_filing','date_of_registration','case_status']){
+  const v=x[key];if(typeof v==='string'&&v.length<=50000)y[key]=v;else if(typeof v==='number'&&Number.isFinite(v))y[key]=String(v);else if(/party_name$/.test(key)&&Array.isArray(v)&&v.length<=5000&&v.every(n=>typeof n==='string'&&n.length<=2000))y[key]=v.slice();
+ }
+ for(const key of ['date_next_list','date_of_decision'])if(caseValidDay(x[key]))y[key]=x[key];
+ for(const key of ['petitionerNames','respondentNames'])if(Array.isArray(x[key])&&x[key].length<=5000&&x[key].every(n=>typeof n==='string'&&n.length<=2000))y[key]=x[key].slice();
+ return y
+}
+window.aopCourtImportBegin=(owner,token)=>{
+ if(owner!==courtImportOwner()||!/^[-a-zA-Z0-9]{8,80}$/.test(token)||document.querySelector('dialog[open]'))return false;
+ courtNativeTransfer={owner,token,chunks:[],length:0,state:'receiving'};return true;
+};
+window.aopCourtImportChunk=(owner,token,chunk)=>{
+ const t=courtNativeTransfer;
+ if(owner!==courtImportOwner()||!t||t.owner!==owner||t.token!==token||t.state!=='receiving'||typeof chunk!=='string'||chunk.length>65536||t.length+chunk.length>COURT_EXPORT_B64_MAX)return false;
+ t.chunks.push(chunk);t.length+=chunk.length;return true;
+};
+window.aopCourtImportFinish=(owner,token)=>{
+ const t=courtNativeTransfer;if(owner!==courtImportOwner()||!t||t.token!==token||t.state!=='receiving')return false;
+ t.state='saving';(async()=>{
+  try{
+   const bytes=Uint8Array.from(atob(t.chunks.join('')),c=>c.charCodeAt(0));t.chunks=[];
+   if(bytes.length>COURT_EXPORT_MAX)throw Error('Export file too large.');
+   const raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes),rows=parseEC(raw);
+   if(!rows.length&&raw.trim()!=='[]')throw Error('No valid eCourts case records found.');
+   // Wait for previous queued saves, then take an append-only snapshot.
+   await queue;if(owner!==courtImportOwner())throw Error('Office account changed or save unavailable.');
+   const old=db.ecourtCases||[],seen=new Set(old.map(x=>x.cino));const items=[];
+   for(const x of rows){if(seen.has(x.cino))continue;seen.add(x.cino);items.push(cleanExportCase(x))}
+   if(items.length){
+    const next=[...old,...items];if(JSON.stringify({...db,ecourtCases:next}).length>1900000)throw Error('Office storage limit. Download a backup before adding more cases.');
+    db.ecourtCases=next;save();await queue;if(failed)throw Error('Cloud save failed. Export backup before reloading.');
+    renderCaseList();renderDashboard();
+   }
+   t.state='success';t.message=items.length+' new case(s) imported; '+(rows.length-items.length)+' already saved or repeated. Existing cases unchanged.';
+  }catch(e){t.state='error';t.message=String(e?.message||'Import failed.').slice(0,240)}
+  finally{t.chunks=[];if(owner===courtImportOwner())deviceLinkStatus(owner,true,t.message)}
+ })();return true;
+};
+window.aopCourtImportResult=(owner,token)=>{
+ const t=courtNativeTransfer;if(owner!==courtImportOwner()||!t||t.token!==token)return 'error';
+ return t.state;
+};
+
+
 function editLocalCase(x){
  const existing=!!x,v=x?{...x}:{},dlg=document.createElement('dialog');dlg.className='case-editor-v3';dlg.setAttribute('aria-labelledby','caseEditorTitle');
  // Keep the previous shell's sizing if it was cached before the new styles arrived.
