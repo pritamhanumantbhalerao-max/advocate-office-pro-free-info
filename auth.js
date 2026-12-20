@@ -6,7 +6,6 @@ window.officeSupabase=supabase;
 const blankOffice=()=>({invoices:[],clients:[],ecourtCases:[],dailyReceipts:[],officeExpenses:[],officeRegister:[],officeDocuments:[],invoiceSeq:{},settings:{}});
 const $=id=>document.getElementById(id);
 const msg=(id,t,error=false)=>{const x=$(id);if(x){x.textContent=t;x.classList.toggle("error",error);}};
-const challengeKey="aop-phone-challenge-v1";
 const randomHex=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
 const hexHash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
 async function callOTP(body,bearer){
@@ -22,55 +21,73 @@ async function verifiedSession(){
  const q=await supabase.from("aop_phone_sessions").select("session_id").limit(1).maybeSingle();
  return !q.error&&!!q.data;
 }
-async function beginPhone(legacyBearer){
- const verifier=randomHex();
- const d=await callOTP({action:"begin",verifier_hash:await hexHash(verifier),legacy:!!legacyBearer},legacyBearer);
- const url=new URL(d.url);
- if(url.origin!=="https://www.phone.email"||url.pathname!=="/auth/log-in"||typeof d.state!=="string")throw Error("Invalid verification destination.");
- sessionStorage.setItem(challengeKey,JSON.stringify({state:d.state,verifier,created:Date.now()}));
- location.assign(url.href);
-}
 if($("authForm")){
- let busy=false;
+ let busy=false,pending=null,popup=null,monitor=null;
+ function reset(messageId,message,error=false){
+  clearInterval(monitor);monitor=null;pending=null;busy=false;
+  if(popup){try{popup.close()}catch{}popup=null;}
+  $("submitButton").disabled=false;$("legacySubmit").disabled=false;
+  msg(messageId,message,error);
+ }
+ function startPopup(messageId){
+  popup=window.open("about:blank","peLoginWindow","width=500,height=560");
+  if(!popup){reset(messageId,"Please allow the secure mobile verification popup and try again.",true);return false;}
+  busy=true;$("submitButton").disabled=true;$("legacySubmit").disabled=true;
+  msg(messageId,"Opening secure mobile verification…");
+  return true;
+ }
+ async function beginPhone(legacyBearer,messageId){
+  const verifier=randomHex();
+  const d=await callOTP({action:"begin",verifier_hash:await hexHash(verifier),legacy:!!legacyBearer},legacyBearer);
+  const url=new URL(d.url);
+  if(url.origin!=="https://auth.phone.email"||url.pathname!=="/log-in"||typeof d.state!=="string")throw Error("Invalid verification destination.");
+  if(!popup||popup.closed)throw Error("Verification window closed. Please try again.");
+  pending={state:d.state,verifier,created:Date.now(),popup,messageId};
+  popup.location.href=url.href;
+  msg(messageId,"Complete mobile OTP verification in the secure window.");
+  monitor=setInterval(()=>{
+   if(pending&&(Date.now()-pending.created>10*60*1000||pending.popup.closed)){
+    reset(pending.messageId,"Verification window closed or expired. Please try again.",true);
+   }
+  },1500);
+ }
+ window.addEventListener("message",async e=>{
+  if(!pending||e.origin!=="https://auth.phone.email"||e.source!==pending.popup||String(e.data?.flag_phone)!=="1"||typeof e.data.user_json_url!=="string")return;
+  const p=pending;pending=null;clearInterval(monitor);
+  if(Date.now()-p.created>10*60*1000){reset(p.messageId,"Verification expired. Please try again.",true);return;}
+  msg(p.messageId,"Confirming your secure office session…");
+  try{
+   const data=await callOTP({action:"complete",state:p.state,verifier:p.verifier,user_json_url:e.data.user_json_url});
+   const r=await supabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+   if(r.error||!await verifiedSession())throw Error("Verified session could not be established.");
+   reset(p.messageId,"Mobile verified. Opening your office…");
+   location.replace("/office.html");
+  }catch(err){reset(p.messageId,err.message||"Mobile verification could not be completed. Please try again.",true);}
+ });
  function mode(signup){
+  if(busy)return;
   $("loginMode").setAttribute("aria-pressed",String(!signup));$("registerMode").setAttribute("aria-pressed",String(signup));
   $("formTitle").textContent=signup?"Create your free office":"Sign in with your mobile";
   $("submitButton").textContent=signup?"Create free account with OTP":"Continue with Mobile OTP";
   msg("message","");
  }
  $("loginMode").onclick=()=>mode(false);$("registerMode").onclick=()=>mode(true);
- $("authForm").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$("submitButton").disabled=true;msg("message","Opening secure mobile verification…");
-  try{await beginPhone(null);}catch(err){msg("message",err.message||"Please try again.",true);busy=false;$("submitButton").disabled=false;}
+ $("authForm").onsubmit=async e=>{e.preventDefault();if(busy||!startPopup("message"))return;
+  try{await beginPhone(null,"message");}catch(err){reset("message",err.message||"Please try again.",true);}
  };
- $("legacyForm").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$("legacySubmit").disabled=true;msg("legacyMessage","Confirming your previous test account…");
+ $("legacyForm").onsubmit=async e=>{e.preventDefault();if(busy||!startPopup("legacyMessage"))return;
+  msg("legacyMessage","Confirming your previous test account…");
   try{
    const r=await supabase.auth.signInWithPassword({email:$("legacyEmail").value.trim(),password:$("legacyPassword").value});
    $("legacyPassword").value="";
    if(r.error||!r.data.session)throw Error("Previous login could not be verified.");
-   await beginPhone(r.data.session.access_token);
-  }catch(err){msg("legacyMessage",err.message||"Please try again.",true);busy=false;$("legacySubmit").disabled=false;}
+   await beginPhone(r.data.session.access_token,"legacyMessage");
+  }catch(err){reset("legacyMessage",err.message||"Please try again.",true);}
  };
  verifiedSession().then(ok=>{if(ok)location.replace("/office.html")}).catch(()=>{});
  if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 }
 if($("callbackMessage")){
- (async()=>{
-  const url=new URL(location.href);
-  let state=url.searchParams.get("otp_state"),token=url.searchParams.get("access_token");
-  // Some provider redirect flows append ?access_token rather than &access_token to a callback URL.
-  if(state&&!token&&state.includes("?access_token=")){const i=state.indexOf("?access_token=");token=state.slice(i+14);state=state.slice(0,i);}
-  history.replaceState(null,"","/phone-callback.html");
-  let storage=null;
-  try{storage=JSON.parse(sessionStorage.getItem(challengeKey)||"null");}catch{}
-  sessionStorage.removeItem(challengeKey);
-  if(!token||!state||!storage||state!==storage.state||Date.now()-storage.created>10*60*1000){
-   msg("callbackMessage","Verification expired or was not started in this browser. Return to Sign In and request a new OTP.",true);return;
-  }
-  try{
-   const data=await callOTP({action:"complete",state,verifier:storage.verifier,access_token:token});
-   const r=await supabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
-   if(r.error||!await verifiedSession())throw Error("Verified session could not be established.");
-   location.replace("/office.html");
-  }catch(err){msg("callbackMessage",err.message||"Unable to verify your mobile. Please try again.",true);}
- })();
+ history.replaceState(null,"","/phone-callback.html");
+ msg("callbackMessage","This verification method has changed. Return to Sign In to request a new mobile OTP.",true);
 }
