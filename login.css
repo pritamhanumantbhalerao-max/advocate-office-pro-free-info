@@ -3,3 +3,5 @@
 .test-notice{color:#f4d58a;font-size:13px;margin:10px 0!important}
 
 .intro{font-size:.95rem;color:#c4d0df;line-height:1.5;margin:0 0 1rem}.legacy{margin-top:20px;border-top:1px solid #51627a;padding-top:14px;text-align:left;font-size:.85rem}.legacy summary{cursor:pointer;color:#ead09a;font-weight:600}.legacy p{color:#c4d0df;line-height:1.55}.legacy form{margin-top:12px}.legacy button{margin-top:12px}.legacy input{margin-bottom:8px}#callbackMessage{line-height:1.6;margin:18px 0}
+
+#mobile,#otpCode{margin-bottom:14px}#otpMessage,#legacyMessage{font-size:14px;color:#d7e3f0}#otpMessage.error,#legacyMessage.error{color:#ffc1b8}#otpTimer{font-size:13px;margin-bottom:10px}
