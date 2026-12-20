@@ -1,0 +1,66 @@
+name: Public username auth smoke test
+on:
+  push:
+    branches: [public-classic]
+    paths:
+      - '.github/workflows/public-auth-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify new registration sign-in recovery and isolated records
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {randomBytes} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const base='https://bucwzyettrqfudcmmzlt.supabase.co';
+          const origin='https://advocate-office-public-free.onrender.com';
+          const key='sb_publishable_ZY1D0FpfdxTaQX6xSM-_FA_3cdYgi42';
+          const suffix=randomBytes(6).toString('hex');
+          const a='aopqaa_'+suffix,b='aopqab_'+suffix;
+          const p='QA-'+randomBytes(20).toString('hex'),p2='QA-'+randomBytes(20).toString('hex');
+          console.log('Synthetic usernames (for cleanup):',a,b);
+          async function call(body,token){
+            const headers={'Content-Type':'application/json','apikey':key,'Origin':origin};
+            if(token)headers.Authorization='Bearer '+token;
+            const r=await fetch(base+'/functions/v1/public-username-auth',{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            const data=await r.json().catch(()=>({}));
+            console.log(body.action,r.status, r.ok?'OK':(typeof data.error==='string'?data.error:'request rejected'));
+            return {status:r.status,data};
+          }
+          async function rest(path,token,method='GET',body){
+            const headers={'apikey':key,'Authorization':'Bearer '+token,'Content-Type':'application/json','Prefer':'return=representation'};
+            const r=await fetch(base+'/rest/v1/'+path,{headers,method,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000)});
+            return {status:r.status,data:await r.json().catch(()=>null)};
+          }
+          function uid(t){return JSON.parse(Buffer.from(t.split('.')[1],'base64url').toString()).sub;}
+          const x=await call({action:'signup',username:a,password:p});assert.equal(x.status,200);
+          assert.ok(x.data.access_token&&x.data.refresh_token&&/^[a-f0-9]{40}$/.test(x.data.recovery_code),'registration session and recovery code');
+          const y=await call({action:'signup',username:b,password:p});assert.equal(y.status,200);assert.ok(y.data.access_token);
+          const ta=x.data.access_token,tb=y.data.access_token,id=uid(ta);assert.notEqual(id,uid(tb));
+          assert.equal((await call({action:'status'},ta)).data.username,a);
+          const row=await rest('practice_state',ta,'POST',{user_id:id,data:{settings:{name:'Synthetic QA only'}},revision:0});
+          assert.equal(row.status,201,'owner insert');
+          const own=await rest('practice_state?user_id=eq.'+id+'&select=user_id',ta);
+          assert.equal(own.status,200);assert.equal(own.data.length,1);
+          const other=await rest('practice_state?user_id=eq.'+id+'&select=user_id',tb);
+          assert.equal(other.status,200);assert.equal(other.data.length,0,'second account cannot read first account');
+          const protectedTable=await rest('aop_username_accounts?select=username',ta);
+          assert.equal(protectedTable.status,403,'username registry stays private');
+          assert.equal((await call({action:'login',username:a,password:'IncorrectSyntheticPassword'})).status,401);
+          const login=await call({action:'login',username:a,password:p});assert.equal(login.status,200);assert.ok(login.data.access_token);
+          const recovered=await call({action:'recover',username:a,password:p2,recovery_code:x.data.recovery_code});
+          assert.equal(recovered.status,200);assert.ok(recovered.data.access_token&&recovered.data.recovery_code&&recovered.data.recovery_code!==x.data.recovery_code);
+          const old=await rest('practice_state?user_id=eq.'+id+'&select=user_id',ta);
+          assert.ok(old.status===401||old.status===403||(old.status===200&&old.data.length===0),'old session no longer authorizes records');
+          assert.equal((await call({action:'recover',username:a,password:p,recovery_code:x.data.recovery_code})).status,401);
+          assert.equal((await call({action:'login',username:a,password:p})).status,401);
+          assert.equal((await call({action:'login',username:a,password:p2})).status,200);
+          const after=await rest('practice_state?user_id=eq.'+id+'&select=user_id',recovered.data.access_token);
+          assert.equal(after.status,200);assert.equal(after.data.length,1,'recovery preserves same office record');
+          console.log('PASS: signup, username login, password recovery, session revocation, private registry and cross-account isolation');
+          JS
