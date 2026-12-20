@@ -5,7 +5,7 @@ let editingInvoiceId=null;
 let queue=Promise.resolve(), failed=false; const save=()=>{if(!writable){alert('Read-only workspace. Ask the office owner.');return;}const data=JSON.parse(JSON.stringify(db)); queue=queue.then(async()=>{if(failed)return; const j=await window.saveOfficeState(data,cloud.revision);cloud.revision=j.revision;}).catch(e=>{failed=true;alert('Cloud save failed: '+e.message+' — download Backup before reloading.');});};
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function nextNo(){let y=new Date().getFullYear();let max=Math.max(Number(db.invoiceSeq?.[y])||0,...db.invoices.map(i=>{let m=String(i.number).match(new RegExp('^AO/'+y+'/(\\d+)$'));return m?Number(m[1]):0}));return 'AO/'+y+'/'+String(max+1).padStart(4,'0')}
-function showTab(id){document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='dashboard')renderDashboard();if(id==='invoices')renderInvoices();if(id==='clients')renderClients();if(id==='caseList')renderCaseList();if(id==='officeTools')renderPro();if(id==='wallet')cashRender()}
+function showTab(id){document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='dashboard')renderDashboard();if(id==='invoices')renderInvoices();if(id==='clients')renderClients();if(id==='caseList')renderCaseList();if(id==='officeTools')renderPro();if(id==='wallet')cashRender();if(id==='legalWorkspace')window.AOPLegalTools?.render()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{showTab(b.dataset.tab);$('mobileMenu').hidden=true;$('mobileMore').setAttribute('aria-expanded','false');if(b.classList.contains('mobile-link'))window.scrollTo(0,0)});$('mobileMore').onclick=()=>{let m=$('mobileMenu');m.hidden=!m.hidden;$('mobileMore').setAttribute('aria-expanded',String(!m.hidden))};
 function addItem(desc='',qty=1,rate=0){let tr=document.createElement('tr');tr.innerHTML=`<td><input class="desc" placeholder="उदा. Court Appearance Fees" value="${esc(desc)}"></td><td><input class="qty" type="number" min="0" step="0.01" value="${Number(qty)||0}" style="width:75px"></td><td><input class="rate" type="number" min="0" step="0.01" value="${Number(rate)||0}" style="width:110px"></td><td class="amt">₹0.00</td><td><button class="btn danger remove" type="button">×</button></td>`;tr.querySelectorAll('input').forEach(i=>i.oninput=calc);tr.querySelector('.remove').onclick=()=>{tr.remove();calc()};$('itemRows').appendChild(tr);calc()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -416,5 +416,8 @@ try {
     renderCaseList=function(){baseCases();refreshPremium()};
   }
 }catch(e){console.warn('Premium view unavailable',e)}
+try {
+ if(window.AOPLegalTools&&$('legalWorkspace'))window.AOPLegalTools.start({getData:()=>db,canWrite:writable,canSave:()=>writable&&!failed,persist:async()=>{if(!writable||failed)return false;save();await queue;return !failed},showTab,today});
+}catch(e){console.warn('Legal Workspace unavailable',e);if($('legalStatus'))$('legalStatus').textContent='Legal Workspace could not start. Refresh the office.';}
 window.aopOfficeReady=true;
 
