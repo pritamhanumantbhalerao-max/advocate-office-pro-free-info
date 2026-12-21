@@ -23,19 +23,15 @@ if($("authForm")){
  let mode="login",busy=false;
  const ui=(id,t)=>{const el=$(id);delete el.dataset.aopUi;delete el.dataset.aopRendered;el.textContent=t;window.AOPL10n?.mark(el,t);};
  const setBusy=value=>{busy=value;for(const id of ["submitButton","legacySubmit","loginMode","registerMode"])$(id).disabled=value;};
- async function emailApi(action,data={}){
-  const r=await fetch(projectURL+"/functions/v1/public-email-auth",{method:"POST",headers:{"Content-Type":"application/json","apikey":publishable},body:JSON.stringify({action,...data}),cache:"no-store",referrerPolicy:"no-referrer"});
-  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Email service unavailable. Try again.");return d;
- }
  function setMode(m){
   if(busy)return;mode=m;msg("message","");const signup=m==="signup",convert=m==="convert";
   $("modes").hidden=convert;$("legacyDetails").hidden=m!=="login";$("loginMode").setAttribute("aria-pressed",String(m==="login"));$("registerMode").setAttribute("aria-pressed",String(signup));
   ui("formTitle",signup?"Create your free office":convert?"Set your new username":"Sign in to your office");
-  ui("intro",signup?"Verify your email first. Then choose your name, firm, username and password.":convert?"Keep your existing office records. Choose a username and password for future logins.":"Enter your username and password. No login OTP.");
-  $("signupEmailBlock").hidden=!signup;$("signupEmail").required=signup;$("usernameBlock").hidden=signup;$("username").required=!signup;$("passwordBlock").hidden=signup;$("password").required=!signup;
-  $("password").autocomplete=convert?"new-password":"current-password";$("password").type="password";ui("togglePassword","Show");$("togglePassword").setAttribute("aria-label","Show password");$("togglePassword").setAttribute("aria-pressed","false");$("password").minLength=convert?12:1;
+  ui("intro",signup?"Create an account with your username, password and mobile number. No OTP or email verification.":convert?"Keep your existing office records. Choose a username and password for future logins.":"Enter your username and password. No login OTP.");
+  $("signupMobileBlock").hidden=!signup;$("signupRecoveryHint").hidden=!signup;$("signupMobile").required=signup;$("usernameBlock").hidden=false;$("username").required=true;$("passwordBlock").hidden=false;$("password").required=true;
+  $("password").autocomplete=signup||convert?"new-password":"current-password";$("password").type="password";ui("togglePassword","Show");$("togglePassword").setAttribute("aria-label","Show password");$("togglePassword").setAttribute("aria-pressed","false");$("password").minLength=signup||convert?12:1;$("password").placeholder=signup||convert?"At least 12 characters":"Enter password";
   $("confirmBlock").hidden=!convert;$("confirmPassword").required=convert;$("forgot").hidden=m!=="login";$("cancel").hidden=!convert;ui("cancel","Continue to existing office");
-  ui("submitButton",signup?"Send verification link":convert?"Save username & password":"Sign In");$("password").value="";$("confirmPassword").value="";
+  ui("submitButton",signup?"Create free account":convert?"Save username & password":"Sign In");$("password").value="";$("confirmPassword").value="";
  }
  $("loginMode").addEventListener("click",()=>setMode("login"));
  $("registerMode").addEventListener("click",()=>setMode("signup"));
@@ -45,15 +41,17 @@ if($("authForm")){
  async function establish(d){if(!d.access_token||!d.refresh_token)return false;const r=await supabase.auth.setSession({access_token:d.access_token,refresh_token:d.refresh_token});return !r.error&&await verifiedSession();}
  $("authForm").addEventListener("submit",async e=>{
   e.preventDefault();if(busy)return;
-  if(mode==="signup"){setBusy(true);msg("message","Sending verification link…");try{const d=await emailApi("signup",{email:$("signupEmail").value.trim()});msg("message",d.message||"Check your email for a verification link.");}catch(err){msg("message",err.message,true);}finally{setBusy(false);}return;}
   const username=$("username").value.trim().toLowerCase(),password=$("password").value;
   if(!/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(username)){msg("message","Username: 3–32 letters, numbers, dots, hyphens or underscores.",true);return;}
-  if(mode==="convert"&&(password.length<12||new TextEncoder().encode(password).length>72||password!==$("confirmPassword").value)){msg("message","Choose a password of at least 12 characters and confirm it.",true);return;}
+  if(mode!=="login"&&(password.length<12||new TextEncoder().encode(password).length>72)){msg("message","Choose a password of at least 12 characters and at most 72 UTF-8 bytes.",true);return;}
+  if(mode==="convert"&&password!==$("confirmPassword").value){msg("message","Passwords do not match.",true);return;}
+  const mobile=mode==="signup"?$("signupMobile").value.trim():undefined;
+  if(mode==="signup"){const n=mobile.replace(/[\s()-]/g,"");if(!(/^[6-9]\d{9}$/.test(n)||/^\+91[6-9]\d{9}$/.test(n)||(/^\+[1-9]\d{7,14}$/.test(n)&&!n.startsWith("+91")))){msg("message","Enter a valid mobile number (10 digits in India or international format).",true);return;}}
   setBusy(true);msg("message",mode==="login"?"Signing in…":"Saving your account securely…");
   try{
    let token;if(mode==="convert"){const r=await supabase.auth.getSession();token=r.data.session?.access_token;if(!token)throw Error("Your verified session expired. Sign in again.");}
-   const d=await call({action:mode,username,password},token);$("password").value="";$("confirmPassword").value="";
-   if(!await establish(d))throw Error("Could not establish session. Please sign in again.");
+   const d=await call({action:mode,username,password,...(mode==="signup"?{mobile}:{})},token);$("password").value="";$("confirmPassword").value="";
+   if(!await establish(d)){if(mode==="signup"&&d.created){setBusy(false);setMode("login");msg("message","Account created. Sign in using your username and password.");return;}throw Error("Could not establish session. Please sign in again.");}
    location.replace(mode==="convert"?"/email-login.html?mode=link":"/office.html");
   }catch(err){msg("message",err.message||"Unable to sign in.",true);}finally{setBusy(false);}
  });
