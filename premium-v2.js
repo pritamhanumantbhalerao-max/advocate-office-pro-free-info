@@ -1,7 +1,6 @@
 "use strict";
 (()=>{
   const $=id=>document.getElementById(id);
-  const key="aop-free-premium-theme";
   let context=null, viewYear=0,viewMonth=0,selected="",indexed=new Map(),dayButtons=[];
   const dayFmt=new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const monthFmt=new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",month:"long",year:"numeric"});
@@ -9,12 +8,6 @@
   function validDate(s){if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s)||s.slice(0,4)<"1900")return false;const [y,m,d]=s.split("-").map(Number);return iso(y,m-1,d)===s;}
   function current(){const t=context.today();return validDate(t)?t:new Date().toISOString().slice(0,10)}
   function format(s){return dayFmt.format(new Date(s+"T00:00:00Z"))}
-  function setTheme(v,remember){
-    const dark=v==="dark";
-    document.body.setAttribute("data-theme",dark?"dark":"light");
-    const b=$("themeToggle");if(b){b.textContent=dark?"Light mode":"Dark mode";b.setAttribute("aria-pressed",String(dark))}
-    if(remember)try{localStorage.setItem(key,dark?"dark":"light")}catch{}
-  }
   function setMonth(date){const [y,m]=date.split("-").map(Number);viewYear=y;viewMonth=m-1;selected=date;}
   function moveMonth(delta){
     const n=new Date(Date.UTC(viewYear,viewMonth+delta,1));
@@ -77,11 +70,10 @@
   }
   function refresh(){if(!context)return;refreshData();renderCalendar()}
   function start(options){
-    if(context||!$("premiumDiary")||!$("premiumInsights")||!$("themeToggle"))return;
+    if(context||!$("premiumDiary")||!$("premiumInsights"))return;
     context=options;
-    let theme="light";try{if(localStorage.getItem(key)==="dark")theme="dark"}catch{}
-    setTheme(theme,false);
-    $("themeToggle").onclick=()=>setTheme(document.body.getAttribute("data-theme")==="dark"?"light":"dark",true);
+    document.body.setAttribute("data-theme","light");
+    try{localStorage.removeItem("aop-free-premium-theme")}catch{}
     const navigate=tab=>{context.showTab(tab);window.scrollTo(0,0)};
     $("premiumNewBill").onclick=()=>navigate("newInvoice");
     $("premiumOpenCases").onclick=()=>navigate("caseList");
@@ -90,7 +82,7 @@
     $("diaryNext").onclick=()=>moveMonth(1);
     $("diaryToday").onclick=()=>{setMonth(current());refresh()};
     setMonth(current());refresh();
-    for(const id of ["themeToggle","premiumQuick","premiumInsights","premiumDiary"])$(id).hidden=false;
+    for(const id of ["premiumQuick","premiumInsights","premiumDiary"])$(id).hidden=false;
   }
   window.AOPPremium={start,refresh};
 })();
