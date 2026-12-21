@@ -110,3 +110,8 @@ body.auth-page{--auth-ink:#14243a;--auth-muted:#536579;--auth-border:#dce4ed;--a
 }
 @media(max-width:350px){.auth-page .login-form-pane{padding:18px 13px}.auth-page .auth-brand{padding:18px 13px}.auth-brand-inner{gap:9px}.auth-logo-wrap{width:50px;height:50px}.auth-page .auth-logo-wrap img{width:41px;height:41px}.auth-page .auth-brand h1{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.auth-page *,.auth-page *::before,.auth-page *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* V6: compact sign-in, opt-in remembered username only. */
+.auth-page .v6-remember{display:flex;align-items:center;gap:11px;font-size:13px;line-height:1.35;margin:5px 0 12px;cursor:pointer;min-height:44px;color:#1f3b54}
+.auth-page .v6-remember[hidden]{display:none!important}.auth-page .v6-remember input{width:20px;height:20px;flex:none;accent-color:#9a6b25;margin:0;padding:0}.auth-page .v6-remember .aop-secondary{font-size:11px;color:#526575}.auth-page .auth-form input:not([type=checkbox]){min-height:48px;font-size:16px}
+@media(max-width:720px){.auth-page .auth-brand{padding:15px 16px}.auth-page .login-form-pane{padding:18px 16px}.auth-page .auth-tabs{margin-bottom:15px}.auth-page .auth-form-heading{margin-bottom:10px}.auth-page .auth-edition{display:none}}

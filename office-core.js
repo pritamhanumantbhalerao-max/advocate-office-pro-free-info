@@ -13,6 +13,7 @@ const navScroll=new Map();
 function closeMobileMenu(){if($('mobileMenu'))$('mobileMenu').hidden=true;$('mobileMore')?.setAttribute('aria-expanded','false')}
 function localBack(){
  if(window.AOPDialog.dismissTop())return true;
+ if($('v6Account')?.open){$('v6Account').open=false;return true}if(document.body.classList.contains('v6-immersive')){v6TogglePreview();return true}
  const dlg=document.querySelector('dialog[open]');
  if(dlg){const close=dlg.querySelector('.case-editor-head button');if(close&&!close.disabled)close.click();else if(!close)dlg.close();return true}
  const cash=$('cashEditOverlay');if(cash&&!cash.hidden){$('cashEditCancel')?.click();return true}
@@ -23,27 +24,27 @@ function localBack(){
 }
 function canChangeRoute(){return navRoute.page!=='legalWorkspace'||!window.AOPLegalTools?.canLeave||window.AOPLegalTools.canLeave()}
 function renderRoute(route,scroll=0){
- const id=route.page;if(!tabLabels[id]||!$(id))return;
+ const id=route.page;if(!tabLabels[id]||!$(id))return;if(id!=='invoicePreview')document.body.classList.remove('v6-immersive');if($('v6Account'))$('v6Account').open=false;
  closeMobileMenu();document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden',p.id!==id));
  document.querySelectorAll('.tab').forEach(b=>{const yes=b.dataset.tab===id;b.classList.toggle('active',yes||(id==='legalWorkspace'&&!!$('homeLegalGrid')&&b.dataset.tab==='dashboard'));if(yes)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- const more=$('mobileMore');if(more)more.classList.toggle('active',id!=='legalWorkspace'&&!document.querySelector('.mobile-link[data-tab="'+id+'"]'));
+ const more=$('mobileMore');if(more)more.classList.toggle('active',id!=='legalWorkspace'&&id!=='newInvoice'&&!document.querySelector('.mobile-link[data-tab="'+id+'"]'));$('v6MobileCreate')?.classList.toggle('active',id==='newInvoice');
  if(id==='dashboard')renderDashboard();if(id==='invoices')renderInvoices();if(id==='clients')renderClients();if(id==='caseList')renderCaseList();if(id==='officeTools')renderPro();if(id==='wallet')cashRender();
  if(id==='legalWorkspace'){if(window.AOPLegalTools?.setTool)window.AOPLegalTools.setTool(route.tool);else window.AOPLegalTools?.render()}
  const bar=$('officeNavBar');if(bar){bar.hidden=id==='dashboard';$('officeNavLabel').textContent=route.tool&&id==='legalWorkspace'?($('legalSelected')?.textContent||'Legal tool'):tabLabels[id];}
  window.scrollTo(0,scroll);
 }
-function navigateOffice(id,tool=''){
+function navigateOffice(id,tool='',after=null){
  if(!tabLabels[id]||!$(id)||navPending||routeDecisionPending)return;
  if(id!=='legalWorkspace'||!window.AOPLegalTools?.hasTool?.(tool))tool='';
  if(id==='legalWorkspace'&&!tool&&$('homeLegalGrid'))id='dashboard';
- if(navRoute.page===id&&navRoute.tool===tool){closeMobileMenu();return}
+ if(navRoute.page===id&&navRoute.tool===tool){closeMobileMenu();if(typeof after==='function')after();return}
 
  const from=navRoute;
  const commit=()=>{if(navRoute!==from)return;navScroll.set(navRoute.depth,window.scrollY||0);
  const next={navSession,page:id,tool,depth:navRoute.depth+1};
  for(const key of navScroll.keys())if(key>=next.depth)navScroll.delete(key);
  try{history.pushState(next,'',location.href)}catch(e){console.warn('Navigation history unavailable',e)}
- navRoute=next;renderRoute(next);};
+ navRoute=next;renderRoute(next);if(typeof after==='function')after();};
  const decision=canChangeRoute();if(decision&&typeof decision.then==='function'){routeDecisionPending=true;decision.then(yes=>{routeDecisionPending=false;if(yes)commit()}).catch(()=>{routeDecisionPending=false});return}if(decision)commit();
 }
 function showTab(id){navigateOffice(id)}
@@ -208,6 +209,99 @@ function renderSmartHome(){
  smartSync();if($('smartSearchInput')?.value.trim())smartSearch();
 }
 function smartFocusSection(id){const el=$(id);if(el){el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});el.tabIndex=-1;el.focus({preventScroll:true})}}
+
+/* Premium V6: private presentation preferences and recorded-work views. */
+const v6Sections=[
+ ['smart-overview','Today’s overview','smartOverview'],['smart-actions-section','Quick actions','smartQuick'],['home-court-grid','Court reminders','reminder'],['home-shortcuts','Workspace','dashboard'],['home-legal-tools','Legal tools','tools'],['home-finance','Fee overview','feeOverview'],['home-content-grid','Payment reminders / Invoices','paymentReminders'],['v6-recent','Recent recorded work','v6Recent'],['v6-financial','Weekly office cash flow','v6Financial']
+];
+const v6Catalog={"v6Create":{"en":"Create","mr":"तयार करा"},"v6Account":{"en":"Account","mr":"खाते"},"v6Layout":{"en":"Customize homepage","mr":"मुख्यपृष्ठ मांडणी"},"v6Recent":{"en":"Recent recorded work","mr":"अलीकडील जतन केलेली कामे"},"v6Financial":{"en":"Weekly office cash flow","mr":"साप्ताहिक कार्यालयीन हिशोब"},"v6Timeline":{"en":"Case timeline","mr":"प्रकरण कालक्रम"},"v6Restore":{"en":"Restore draft","mr":"मसुदा परत मिळवा"},"v6Remember":{"en":"Remember username on this device","mr":"या डिव्हाइसवर वापरकर्तानाव लक्षात ठेवा"},"v6LargeText":{"en":"Larger text","mr":"मोठा मजकूर"},"v6FullScreen":{"en":"Full-screen view","mr":"पूर्ण स्क्रीन"},"v6ExitFull":{"en":"Exit full screen","mr":"पूर्ण स्क्रीनमधून बाहेर"},"v6BillDetails":{"en":"Bill details","mr":"बिल तपशील"},"v6Review":{"en":"Review and save","mr":"तपासा आणि जतन करा"},"v6ResetLayout":{"en":"Reset layout","mr":"मांडणी पूर्ववत करा"},"v6FilterPage":{"en":"Filter this page","mr":"या पानावरील फिल्टर"},"v6Unblocked":{"en":"Unblocked accounts","mr":"अनब्लॉक केलेली खाती"}};
+function v6Label(el,key,primary=null){
+ const row=v6Catalog[key],en=primary||row?.en||key;const s=homeElem('span','aop-secondary aop-line',row?.mr||'');s.dataset.aopL10n=key;s.lang='mr';s.dir='ltr';el.replaceChildren(document.createTextNode(en+' '),s);return el;
+}
+function v6Pref(key){return 'advpro-v6-'+key+':'+String(cloud.userId||'')}
+function v6Read(key,fallback){try{return JSON.parse(localStorage.getItem(v6Pref(key))||'null')??fallback}catch{return fallback}}
+function v6Write(key,value){try{localStorage.setItem(v6Pref(key),JSON.stringify(value))}catch{}}
+let v6Order=null;
+function v6LayoutOrder(value){
+ const valid=v6Sections.map(v=>v[0]),given=Array.isArray(value)?value.filter((x,i,a)=>valid.includes(x)&&a.indexOf(x)===i):[];return [...given,...valid.filter(x=>!given.includes(x))];
+}
+function v6RenderLayout(){
+ const parent=$('dashboardV4'),anchor=$('smartSync'),host=$('v6LayoutOptions');if(!parent||!anchor||!host)return;
+ v6Order=v6LayoutOrder(v6Order||v6Read('layout',null));
+ // Keep identity/search at the top and sync/backup controls at the end.
+ for(const name of v6Order){const el=parent.querySelector(':scope > .'+name);if(el)parent.insertBefore(el,anchor)}
+ host.replaceChildren();
+ for(const [i,name] of v6Order.entries()){const meta=v6Sections.find(x=>x[0]===name),row=homeElem('div','v6-layout-row'),title=v6Label(homeElem('strong',''),meta[2],meta[1]);const up=homeBtn('↑','light',()=>v6Move(i,-1)),down=homeBtn('↓','light',()=>v6Move(i,1));up.disabled=i===0;down.disabled=i===v6Order.length-1;up.setAttribute('aria-label','Move '+meta[1]+' up');down.setAttribute('aria-label','Move '+meta[1]+' down');row.append(title,up,down);host.append(row)}
+}
+function v6Move(index,direction){const target=index+direction;if(target<0||target>=v6Order.length)return;[v6Order[index],v6Order[target]]=[v6Order[target],v6Order[index]];v6Write('layout',v6Order);v6RenderLayout()}
+function v6RecentEntries(){
+ const entries=[],day=today(),add=(date,title,description,action)=>{const d=String(date||'').slice(0,10);if(caseValidDay(d)&&d<=day)entries.push({date:d,title:String(title||'Record'),description,action})};
+ for(const x of db.invoices||[])add(x.date,x.client||x.number,'Invoice · '+(x.number||''),()=>viewInvoice(x.id));
+ for(const x of db.ecourtCases||[]){if(x.verifiedAt)add(x.verifiedAt,casePartyTitle(x),'Manually verified case',()=>navigateOffice('caseList','',()=>editLocalCase(x)));const last=Array.isArray(x.officeTimelineV1)?x.officeTimelineV1.at(-1):null;if(last?.at)add(last.at,casePartyTitle(x),'Case updated',()=>navigateOffice('caseList','',()=>editLocalCase(x)))}
+ for(const [key,label] of [['draft','Draft'],['planner','Task'],['appointment','Appointment'],['diary','Diary']])for(const x of smartRecords(key))if(x.updatedAt)add(x.updatedAt,x.title,label,()=>navigateOffice('legalWorkspace',key));
+ return entries.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+}
+function v6LedgerWeek(){
+ const end=today(),d=new Date(end+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-6);const start=d.toISOString().slice(0,10);
+ const sum=rows=>rows.filter(x=>caseValidDay(x.date)&&x.date>=start&&x.date<=end).reduce((n,x)=>n+Math.max(0,Math.round(homeNumber(x.amount)*100)),0)/100;
+ return {start,end,receipt:sum(db.dailyReceipts||[]),expense:sum(db.officeExpenses||[])};
+}
+function v6RenderHome(){
+ const recent=$('v6RecentRows'),finance=$('v6FinanceBars');if(!recent||!finance)return;
+ recent.replaceChildren();const list=v6RecentEntries();
+ if(!list.length)recent.append(homeElem('p','home-empty','No recently dated saved work.'));
+ for(const item of list){const b=homeElem('button','v6-recent-row');b.type='button';const text=homeElem('span','');text.append(homeElem('strong','',item.title),homeElem('small','',item.description+' · '+homeDate(item.date)));b.append(text,homeElem('span','','›'));b.onclick=item.action;recent.append(b)}
+ const ledger=v6LedgerWeek();$('v6FinancePeriod').textContent=homeDate(ledger.start)+' – '+homeDate(ledger.end)+' · Saved wallet entries';finance.replaceChildren();const max=Math.max(1,ledger.receipt,ledger.expense);
+ for(const [label,n,cls] of [['Receipts',ledger.receipt,'receipt'],['Expenses',ledger.expense,'expense']]){const row=homeElem('div','v6-finance-row'),heading=homeElem('div','v6-finance-label');heading.append(homeElem('span','',label),homeElem('strong','',money(n)));const bar=document.createElement('progress');bar.className=cls;bar.max=max;bar.value=n;bar.setAttribute('aria-label',label+' '+money(n));row.append(heading,bar);finance.append(row)}
+ const net=homeElem('div','v6-finance-net');net.append(homeElem('span','','Net recorded flow'),homeElem('strong','',money(ledger.receipt-ledger.expense)));finance.append(net);
+}
+function v6RecordCaseChange(old,next){
+ if(!next)return;const history=Array.isArray(old?.officeTimelineV1)?old.officeTimelineV1.filter(x=>x&&typeof x==='object').slice(-29):[];
+ const fields=[['date_next_list','Hearing date'],['date_of_decision','Disposal date'],['purpose_name','Stage'],['disp_name','Result'],['representedRole','Representing']];
+ const changes=fields.filter(([k])=>String(old?.[k]||'')!==String(next[k]||'')).map(([k,label])=>({label,before:String(old?.[k]||'').slice(0,200),after:String(next[k]||'').slice(0,200)}));
+ if(!old||changes.length)history.push({at:new Date().toISOString(),kind:old?'Updated':'Created',changes});if(history.length)next.officeTimelineV1=history;
+}
+function v6CaseTimeline(x){
+ const detail=caseElem('details','v6-case-timeline'),summary=v6Label(caseElem('summary',''),'v6Timeline');detail.append(summary);const ol=caseElem('ol','v6-timeline-list');
+ const dates=[['Next saved hearing',x.date_next_list],['Disposal date',x.date_of_decision],['Manually verified',String(x.verifiedAt||'').slice(0,10)]];
+ for(const [label,date] of dates){if(caseValidDay(date)){const li=caseElem('li','');li.append(caseElem('strong','',label),caseElem('span','',caseDateFormat(date)));ol.append(li)}}
+ const history=Array.isArray(x.officeTimelineV1)?x.officeTimelineV1.slice(-30).reverse():[];
+ for(const item of history){if(!item||!Number.isFinite(Date.parse(item.at)))continue;const li=caseElem('li','');li.append(caseElem('strong','',item.kind==='Created'?'Case added to office':'Recorded office update'),caseElem('span','',new Date(item.at).toLocaleString('en-IN')));for(const delta of Array.isArray(item.changes)?item.changes:[]){if(delta&&typeof delta==='object')li.append(caseElem('small','',String(delta.label||'Field')+': '+(delta.before||'—')+' → '+(delta.after||'—')))}ol.append(li)}
+ if(!ol.children.length)detail.append(caseElem('p','muted','No saved timeline dates. New case changes will appear here.'));else detail.append(ol);return detail;
+}
+function v6TogglePreview(){const btn=$('v6FullScreen');if(!btn)return;const open=document.body.classList.toggle('v6-immersive');v6Label(btn,open?'v6ExitFull':'v6FullScreen');btn.setAttribute('aria-pressed',String(open));window.scrollTo(0,0)}
+function v6OpenCreate(){
+ const dlg=$('v6CreateDialog');if(!dlg||dlg.open||navPending||routeDecisionPending||typeof dlg.showModal!=='function')return;
+ closeMobileMenu();for(const b of dlg.querySelectorAll('[data-create]'))b.disabled=!writable||failed;dlg.showModal();
+}
+function v6CreateAction(kind){
+ const dlg=$('v6CreateDialog');if(dlg?.open)dlg.close();if(!writable||failed)return;
+ if(kind==='case')navigateOffice('caseList','',()=>editLocalCase(null));
+ if(kind==='invoice')navigateOffice('newInvoice','',()=>{if($('clientName'))$('clientName').focus()});
+ if(kind==='client')navigateOffice('clients','',()=>$('cName')?.focus());
+ if(kind==='draft')navigateOffice('legalWorkspace','draft',()=>window.AOPLegalTools?.newRecord?.('draft'));
+ if(kind==='task')navigateOffice('legalWorkspace','planner',()=>window.AOPLegalTools?.newRecord?.('planner'));
+ if(kind==='expense')navigateOffice('wallet','',()=>$('walletAddExpense')?.click());
+}
+function v6Init(){
+ if(!$('v6CreateDialog'))return;
+ for(const id of ['v6MobileCreate','v6DesktopCreate'])$(id).addEventListener('click',v6OpenCreate);
+ $('v6CloseCreate').onclick=()=>$('v6CreateDialog').close();
+ for(const b of $('v6CreateDialog').querySelectorAll('[data-create]'))b.onclick=()=>v6CreateAction(b.dataset.create);
+ $('v6AccountSettings').onclick=()=>navigateOffice('settings','',()=>{$('v6Account').open=false});
+ const large=$('v6LargerText');large.checked=!!v6Read('large-text',false);const setLarge=()=>{document.documentElement.dataset.v6Large=large.checked?'yes':'no';v6Write('large-text',large.checked)};setLarge();large.onchange=setLarge;
+ document.addEventListener('click',e=>{const account=$('v6Account');if(account.open&&!account.contains(e.target))account.open=false});
+ $('v6ResetLayout').onclick=()=>{v6Order=v6LayoutOrder(null);v6Write('layout',v6Order);v6RenderLayout()};v6RenderLayout();
+ $('v6WalletLink').onclick=()=>navigateOffice('wallet');
+ for(const b of document.querySelectorAll('[data-v6-step]'))b.onclick=()=>{const el=$(b.dataset.v6Step);if(el){el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});el.focus({preventScroll:true})}};
+ // Swipes are limited to the navigation strip, never to editable content.
+ const mobile=document.querySelector('.mobile-nav');let touch=null;
+ mobile?.addEventListener('touchstart',e=>{const p=e.changedTouches[0];touch={x:p.clientX,y:p.clientY}}, {passive:true});
+ mobile?.addEventListener('touchend',e=>{if(!touch)return;const p=e.changedTouches[0],dx=p.clientX-touch.x,dy=p.clientY-touch.y;touch=null;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.5)return;const pages=['dashboard','caseList','wallet'],at=pages.indexOf(navRoute.page);if(at>=0){const next=at+(dx<0?1:-1);if(pages[next])navigateOffice(pages[next])}}, {passive:true});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('v6-immersive'))v6TogglePreview()});
+ v6RenderHome();
+}
+
 function initSmartHome(){
  if(!$('smartSearchInput'))return;
  const bind=(id,fn)=>{const el=$(id);if(el)el.addEventListener('click',fn)};
@@ -238,7 +332,7 @@ function renderHomeV4(){
  $('sInvoiced').textContent=money(billed);$('sReceived').textContent=money(received);$('sDue').textContent=money(due);$('sCount').textContent=String(db.invoices.length);
  const pct=billed>0?Math.max(0,Math.min(100,Math.round(received/billed*1000)/10)):0;
  $('dashCollectionRate').textContent=pct+'%';$('dashCollectionProgress').setAttribute('aria-valuenow',String(pct));$('dashCollectionBar').style.width=pct+'%';$('dashCollectionHint').textContent=billed>0?money(received)+' received of '+money(billed):'No billed fees yet';
- homePaymentReminders();homeCourtReminders();homeRecentInvoices();renderSmartHome()
+ homePaymentReminders();homeCourtReminders();homeRecentInvoices();renderSmartHome();v6RenderHome()
 }
 function renderDashboard(){if($('dashboardV4'))renderHomeV4();else renderLegacyDashboard()}
 if($('dashboardV4')){
@@ -275,7 +369,7 @@ function editInvoice(id){let x=db.invoices.find(i=>i.id===id);if(!x)return;editi
 $('cancelEdit').onclick=()=>resetForm();
 function printOfficeInvoice(){document.body.classList.add('print-invoice');if(window.OfficePdf&&typeof window.OfficePdf.postMessage==='function'){window.OfficePdf.postMessage(JSON.stringify({action:'print'}));return;}window.print();}
 function viewInvoice(id){let x=db.invoices.find(i=>i.id===id);if(x)preview(x)}
-function preview(x){let s=db.settings;let p=$('invoicePreview');p.innerHTML=`<div class="no-print actions"><button class="btn gold" onclick="printOfficeInvoice()">Print / Save as PDF</button><button class="btn" style="background:#128c7e;color:white" onclick="shareWhatsApp('${x.id}')">Share Invoice PDF</button><button class="btn light" onclick="officeBack()">Back</button></div><article class="legal-sheet"><div class="legal-banner">${brandingImage(s.photo,'invoice-profile','Advocate photo')}<div class="adv-logo">
+function preview(x){let s=db.settings;let p=$('invoicePreview');p.innerHTML=`<div class="no-print actions"><button type="button" class="btn light" id="v6FullScreen" onclick="v6TogglePreview()">Full-screen view</button><button class="btn gold" onclick="printOfficeInvoice()">Print / Save as PDF</button><button class="btn" style="background:#128c7e;color:white" onclick="shareWhatsApp('${x.id}')">Share Invoice PDF</button><button class="btn light" onclick="officeBack()">Back</button></div><article class="legal-sheet"><div class="legal-banner">${brandingImage(s.photo,'invoice-profile','Advocate photo')}<div class="adv-logo">
 <svg viewBox="0 0 100 100" role="img" xmlns="http://www.w3.org/2000/svg">
 <circle cx="50" cy="50" r="46" fill="none" stroke="#d7ad56" stroke-width="3"/>
 <circle cx="50" cy="50" r="40" fill="none" stroke="#d7ad56" stroke-width="1" opacity=".7"/>
@@ -389,7 +483,7 @@ function caseCard(x,day){
  const verified=Number.isFinite(Date.parse(x.verifiedAt)),checked=caseElem('div','case-verify',verified?'Manually verified: '+new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(new Date(x.verifiedAt))+(caseNeedsVerification(x)?' · verify again':''):'Not manually verified');
  const actions=caseElem('div','case-actions');actions.append(caseButton(writable?'Details / Edit':'Details','gold',()=>editLocalCase(x)),caseButton('Check eCourts','light',()=>caseOfficial(x)));
  const billing=caseElem('details','case-billing'),summary=caseElem('summary','','Create fee invoice');
- billing.append(summary,caseBillingPicker(x));card.append(head,caseRepresentation(x),timing,meta,checked,actions,billing);return card;
+ billing.append(summary,caseBillingPicker(x));card.append(head,caseRepresentation(x),timing,meta,checked,v6CaseTimeline(x),actions,billing);return card;
 }
 function caseSetFilter(mode,status){caseDateMode=mode;if(status!==undefined)$('caseFilter').value=status;caseVisibleLimit=24;renderCaseList()}
 function caseClearFilters(){caseDateMode='all';$('caseQuery').value='';$('caseFilter').value='all';$('caseSort').value='party';if($('caseSearchBy')){$('caseSearchBy').value='party';updateCaseSearchMode()}caseVisibleLimit=24;renderCaseList()}
@@ -513,7 +607,7 @@ function editLocalCase(x){
  partySelect.onchange=()=>{const options=casePartyOptions(editedParties(),roleSelect.value==='petitioner'?'p':'r'),name=casePartyChoice(partySelect,options);if(name&&roleSelect.value&&!selectedNames.includes(name)){selectedNames.push(name);dirty=true}refreshRepresented()};
  for(const key of ['petparty_name','resparty_name'])inputs[key].addEventListener('input',refreshRepresented);
  refreshRepresented();
- const verify=caseElem('label','case-editor-check'),tick=document.createElement('input');tick.type='checkbox';tick.disabled=!writable;verify.append(tick,document.createTextNode('I checked these details on the official eCourts portal today.'));body.append(verify);dlg.append(body);
+ const verify=caseElem('label','case-editor-check'),tick=document.createElement('input');tick.type='checkbox';tick.disabled=!writable;verify.append(tick,document.createTextNode('I checked these details on the official eCourts portal today.'));body.append(verify);if(existing)body.append(v6CaseTimeline(x));dlg.append(body);
  body.addEventListener('input',()=>{dirty=true});body.addEventListener('change',()=>{dirty=true});const message=caseElem('p','case-editor-message');message.setAttribute('role','status');dlg.append(message);
  const foot=caseElem('div','case-editor-footer'),cancel=caseButton('Cancel','light',()=>close.click()),saveBtn=caseButton('Save Case','gold',async()=>{
   if(busy||!writable)return;if(failed){message.textContent='Cloud save unavailable. Download Backup before reloading.';return}
@@ -532,7 +626,7 @@ function editLocalCase(x){
   if(!existing||representedRole(v))v.representedRole=representedRole(v);v.representedPartyNames=[...selectedNames];v.representedPartyName=representedPartyName(v);
   v.cino=String(v.cino||'').toUpperCase();if(!/^[A-Z0-9]{16}$/.test(v.cino)){message.textContent='Enter a valid 16-character CNR.';inputs.cino.focus();return}
   const a=db.ecourtCases||[];if(!existing&&a.some(y=>y.cino===v.cino)){message.textContent='This CNR already exists.';return}if(existing&&!a.some(y=>y.cino===v.cino)){message.textContent='This case is no longer available. Close and refresh.';return}
-  if(tick.checked)v.verifiedAt=new Date().toISOString();
+  if(tick.checked)v.verifiedAt=new Date().toISOString();v6RecordCaseChange(x,v);
   busy=true;close.disabled=cancel.disabled=saveBtn.disabled=true;message.textContent='Saving…';db.ecourtCases=existing?a.map(y=>y.cino===v.cino?v:y):[...a,v];save();await queue;busy=false;close.disabled=cancel.disabled=false;
   renderCaseList();if(failed){message.textContent='Cloud save failed. Changes are in this session only. Download Backup before reloading.';return}saveBtn.disabled=false;dlg.close();$('caseMessage').textContent='Case saved / प्रकरण जतन झाले.';
  });
@@ -723,7 +817,7 @@ try {
  if(window.AOPLegalTools&&$('legalWorkspace'))window.AOPLegalTools.start({getData:()=>db,canWrite:writable,canSave:()=>writable&&!failed,persist:async()=>{if(!writable||failed)return false;save();await queue;return !failed},showTab,navigateTool:id=>navigateOffice("legalWorkspace",id),goBack:officeBack,today});
 }catch(e){console.warn('Legal Workspace unavailable',e);if($('legalStatus'))$('legalStatus').textContent='Legal Workspace could not start. Refresh the office.';}
 initOfficeNavigation();
-try{initSmartHome()}catch(e){console.warn('Smart homepage enhancement unavailable',e)}
+try{initSmartHome();v6Init()}catch(e){console.warn('Homepage enhancement unavailable',e)}
 window.aopOfficeReady=true;
 
 

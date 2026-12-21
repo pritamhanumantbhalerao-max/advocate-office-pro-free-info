@@ -35,6 +35,13 @@ const templates={
  "Other":"[Document title]\n\n[Court, authority or recipient]\n[Case / reference]\n\n[Material facts]\n[Grounds]\n[Relief / request]\n[Date, place and signature]"
 };
 let ctx,active="",busy=false,search="",selectedPrep="",editor=null;
+const draftSessionRecovery=new Map();
+const draftKey=record=>record?.id||"new";
+function draftRecovery(key){const cloud=ctx.getData().legalDraftRecoveryV1;return draftSessionRecovery.get(key)||(cloud?.recordKey===key&&cloud?.values&&typeof cloud.values==="object"?cloud:null)}
+function rememberDraft(key,values){const snapshot={recordKey:key,updatedAt:new Date().toISOString(),values};draftSessionRecovery.set(key,snapshot);while(draftSessionRecovery.size>6)draftSessionRecovery.delete(draftSessionRecovery.keys().next().value);return snapshot}
+function switchEditor(host,key,config,record=null){if(busy)return;if(!editor){editForm(host,key,config,record);return}const target=editor;window.AOPDialog.confirm(T("Close this form without saving?")).then(yes=>{if(yes&&!busy&&editor===target){target.remove();editor=null;editForm(host,key,config,record)}})}
+function newRecord(key){if(active!==key||!ctx?.canWrite||!configs[key]||!$("legalEditorHost"))return;if(editor){editor.scrollIntoView({block:"nearest"});return}editForm($("legalEditorHost"),key,configs[key])}
+
 const $=id=>document.getElementById(id);
 const E=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el};
 const L=(tag,cls,text)=>{const el=E(tag,cls,text);if(typeof text==="string"){el.dataset.aopUi=text;window.AOPL10n?.mark(el,text)}return el};
@@ -83,7 +90,7 @@ function bindCasePicker(input,container,value){
   picked="";pickedLabel="";
   const result=window.AOPCaseSearch?.find(cases(),q,"all",10)||cases().filter(c=>referenceDisplay(c.cino).toLowerCase().includes(q.toLowerCase())).slice(0,10);
   if(!result.length){list.hidden=true;return}
-  for(const c of result){const opt=E("button","case-picker-option");opt.type="button";opt.append(E("strong","",partyDisplay(c)),E("small","",window.AOPCaseSearch?.distinct(c)||String(c.cino)));opt.onclick=()=>{picked=String(c.cino);pickedLabel=referenceDisplay(picked);input.value=pickedLabel;list.hidden=true;input.focus()};list.append(opt)}
+  for(const c of result){const opt=E("button","case-picker-option");opt.type="button";opt.append(E("strong","",partyDisplay(c)),E("small","",window.AOPCaseSearch?.distinct(c)||String(c.cino)));opt.onclick=()=>{picked=String(c.cino);pickedLabel=referenceDisplay(picked);input.value=pickedLabel;list.hidden=true;input.dispatchEvent(new Event("change",{bubbles:true}));input.focus()};list.append(opt)}
   list.hidden=false;
  }
  input.oninput=draw;input.onfocus=draw;input.onkeydown=e=>{if(e.key==="Escape")list.hidden=true};
@@ -95,10 +102,26 @@ function appendEmpty(host,txt){host.append(L("div","legal-empty",txt))}
 function editForm(host,key,config,record=null){
  if(!ctx.canWrite)return;const form=E("form","legal-editor"),titleEl=L("h3","",record?"Edit "+config.label:"New "+config.label);form.append(titleEl);
  const fields=E("div","legal-form-grid"),inputs={};for(const spec of config.fields){const def=record?.[spec.key]??(spec.key==="date"&&["diary","planner","appointment"].includes(key)?ctx.today():""),field=createField(spec,def,"legalEdit");fields.append(field.wrap);inputs[spec.key]=field.el}form.append(fields);
- if(key==="draft"){const b=B("Use selected outline",async()=>{if(inputs.body.value.trim()&&!await window.AOPDialog.confirm("Replace the current draft text with the selected outline?"))return;inputs.body.value=templates[inputs.kind.value]||templates.Other});form.append(b)}
- const buttons=E("div","legal-actions"),submit=L("button","btn gold","Save "+config.label);submit.type="submit";buttons.append(submit,B("Cancel",()=>{form.remove();editor=null}));form.append(buttons);editor=form;
+ if(key==="draft"){const b=B("Use selected outline",async()=>{if(inputs.body.value.trim()&&!await window.AOPDialog.confirm("Replace the current draft text with the selected outline?"))return;inputs.body.value=templates[inputs.kind.value]||templates.Other;inputs.body.dispatchEvent(new Event("input",{bubbles:true}))});form.append(b)}
+ let autosaveTimer=0,autoCloud=false,draftRecordKey=key==="draft"?draftKey(record):null;
+ if(key==="draft"){
+   const panel=E("div","v6-draft-recovery"),note=E("p","legal-muted","Private recovery keeps a draft during this session. Enable cloud recovery to restore after a reload."),state=E("p","legal-muted");state.setAttribute("role","status");
+   const optLabel=E("label","v6-draft-opt"),opt=E("input");opt.type="checkbox";optLabel.append(opt,document.createTextNode(" Auto-save recovery to my private cloud / माझ्या खाजगी क्लाउडमध्ये मसुदा जतन करा"));panel.append(note,optLabel,state);
+   const snapshot=()=>{const values={};for(const spec of config.fields){const input=inputs[spec.key],v=spec.type==="case"&&input.legalReference?input.legalReference():input.value;values[spec.key]=String(v||"").slice(0,spec.max||6000)}return rememberDraft(draftRecordKey,values)};
+   const saveTemporary=async()=>{if(!form.isConnected||!autoCloud||busy||!ctx.canSave())return;const existing=ctx.getData().legalDraftRecoveryV1;if(existing&&existing.recordKey!==draftRecordKey){opt.checked=false;autoCloud=false;state.textContent="Another recovery draft is saved. Restore or discard it before using cloud recovery for this draft.";return}
+     const next=snapshot();ctx.getData().legalDraftRecoveryV1=next;state.textContent="Saving private recovery…";try{const ok=await ctx.persist();if(form.isConnected)state.textContent=ok?"Cloud recovery saved. Final draft still needs Save.":"Cloud recovery could not be saved. Keep this page open."}catch{if(form.isConnected)state.textContent="Cloud recovery could not be saved. Keep this page open."}};
+   const schedule=()=>{snapshot();clearTimeout(autosaveTimer);state.textContent="Draft retained in this session.";if(autoCloud)autosaveTimer=setTimeout(saveTemporary,1800)};
+   form.addEventListener("input",e=>{if(e.target!==opt&&Object.values(inputs).includes(e.target))schedule()});form.addEventListener("change",e=>{if(e.target!==opt&&Object.values(inputs).includes(e.target))schedule()});
+   opt.onchange=()=>{if(!opt.checked){autoCloud=false;clearTimeout(autosaveTimer);return}const other=ctx.getData().legalDraftRecoveryV1;if(other&&other.recordKey!==draftRecordKey){opt.checked=false;state.textContent="A different recovery draft exists. Open that draft to recover it first.";return}autoCloud=true;schedule()};
+   const recovery=draftRecovery(draftRecordKey);
+   if(recovery){const restore=B("Restore draft / मसुदा परत मिळवा",async()=>{if(!await window.AOPDialog.confirm("Restore temporary draft values into this form?"))return;for(const spec of config.fields){if(typeof recovery.values[spec.key]==="string")inputs[spec.key].value=recovery.values[spec.key]}schedule();state.textContent="Recovery restored. Review and save the final draft.";restore.disabled=true});panel.append(restore);
+     panel.append(B("Discard recovery",async()=>{if(!await window.AOPDialog.confirm("Discard the temporary recovery copy? Saved drafts will not be deleted."))return;clearTimeout(autosaveTimer);autoCloud=false;opt.checked=false;draftSessionRecovery.delete(draftRecordKey);const cloud=ctx.getData().legalDraftRecoveryV1;if(cloud?.recordKey===draftRecordKey){if(!ctx.canSave()){state.textContent="Cloud recovery cannot be discarded while saving is unavailable.";return}delete ctx.getData().legalDraftRecoveryV1;if(!await ctx.persist()){ctx.getData().legalDraftRecoveryV1=cloud;state.textContent="Could not discard cloud recovery.";return}}state.textContent="Temporary recovery discarded.";restore.disabled=true}));}
+   form.append(panel);
+ }
+ const buttons=E("div","legal-actions"),submit=L("button","btn gold","Save "+config.label);submit.type="submit";buttons.append(submit,B("Cancel",()=>{clearTimeout(autosaveTimer);form.remove();editor=null}));form.append(buttons);editor=form;
  form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity()||busy)return;const next={id:record?.id||uid(),updatedAt:new Date().toISOString()};for(const spec of config.fields){const input=inputs[spec.key],v=spec.type==="case"&&input.legalReference?input.legalReference():input.value.trim();if(spec.required&&!v){message("Complete "+spec.label,true);return}next[spec.key]=v.slice(0,spec.max||6000)}
- submit.disabled=true;const ok=await update(key,list=>record?list.map(x=>x.id===record.id?next:x):[next,...list]);submit.disabled=false;if(ok){form.remove();editor=null;renderView()}};
+ clearTimeout(autosaveTimer);autoCloud=false;submit.disabled=true;const data=ctx.getData(),oldRecovery=data.legalDraftRecoveryV1,clearRecovery=key==="draft"&&oldRecovery?.recordKey===draftRecordKey;if(clearRecovery)delete data.legalDraftRecoveryV1;
+ const ok=await update(key,list=>record?list.map(x=>x.id===record.id?next:x):[next,...list]);submit.disabled=false;if(ok){if(key==="draft")draftSessionRecovery.delete(draftRecordKey);form.remove();editor=null;renderView()}else if(clearRecovery)data.legalDraftRecoveryV1=oldRecovery;};
  host.prepend(form);form.scrollIntoView({block:"nearest",behavior:"smooth"});inputs[config.fields[0].key].focus();
 }
 function recordCard(key,config,record){
@@ -109,13 +132,13 @@ function recordCard(key,config,record){
  for(const spec of config.fields){if(["title","status"].includes(spec.key)||!record[spec.key])continue;const item=E("div");item.append(L("small","",spec.label),E("span","",spec.type==="date"?dateLabel(record[spec.key]):spec.type==="case"?referenceDisplay(record[spec.key]).slice(0,430):String(record[spec.key]).slice(0,spec.type==="textarea"?180:300)+(spec.type==="textarea"&&String(record[spec.key]).length>180?"…":"")));details.append(item)}
  card.append(details);const actions=E("div","legal-actions");
  if(key==="draft")actions.append(B("Download draft",()=>download("legal-draft-"+record.id+".txt",record.body||"")));
- if(ctx.canWrite){actions.append(B("Edit",()=>{editor?.remove();editForm($("legalEditorHost"),key,config,record)}));if(config.complete&&record.status!==config.complete)actions.append(B(config.complete==="Filed"?"Mark filed":config.complete==="Collected"?"Mark collected":config.complete==="Closed"?"Mark closed":"Mark completed",async()=>{if(await update(key,list=>list.map(x=>x.id===record.id?{...x,status:config.complete,updatedAt:new Date().toISOString()}:x)))renderView()}));actions.append(B("Delete",async()=>{if(await window.AOPDialog.confirm("Delete this "+config.label.toLowerCase()+"?\n"+T("Delete this record?"))&&await update(key,list=>list.filter(x=>x.id!==record.id)))renderView()},"danger"));}
+ if(ctx.canWrite){actions.append(B("Edit",()=>switchEditor($("legalEditorHost"),key,config,record)));if(config.complete&&record.status!==config.complete)actions.append(B(config.complete==="Filed"?"Mark filed":config.complete==="Collected"?"Mark collected":config.complete==="Closed"?"Mark closed":"Mark completed",async()=>{if(await update(key,list=>list.map(x=>x.id===record.id?{...x,status:config.complete,updatedAt:new Date().toISOString()}:x)))renderView()}));actions.append(B("Delete",async()=>{if(await window.AOPDialog.confirm("Delete this "+config.label.toLowerCase()+"?\n"+T("Delete this record?"))&&await update(key,list=>list.filter(x=>x.id!==record.id)))renderView()},"danger"));}
  if(actions.children.length)card.append(actions);return card;
 }
 function genericView(host,key){
  const config=configs[key];host.append(heading(modules.find(x=>x.id===key).name,config.intro));
  const tools=E("div","legal-toolbar"),q=E("input");q.type="search";q.placeholder="Search by party name or "+config.label.toLowerCase();q.value=search;q.setAttribute("aria-label",q.placeholder);
- if(ctx.canWrite)tools.append(B("+ New "+config.label,()=>{editor?.remove();editForm($("legalEditorHost"),key,config)},"gold"));tools.append(q,B("Export CSV",()=>exportRecords(key,config)));host.append(tools);
+ if(ctx.canWrite)tools.append(B("+ New "+config.label,()=>switchEditor($("legalEditorHost"),key,config),"gold"));tools.append(q,B("Export CSV",()=>exportRecords(key,config)));host.append(tools);
  const formHost=E("div");formHost.id="legalEditorHost";host.append(formHost);const list=E("div","legal-record-list");host.append(list);
  function refresh(){const raw=rows(key),term=q.value.toLowerCase().trim();search=q.value;const data=raw.filter(r=>!term||config.fields.some(f=>String(r[f.key]??"").toLowerCase().includes(term)||(f.type==="case"&&caseForRef(r[f.key])&&(window.AOPCaseSearch?.score(caseForRef(r[f.key]),q.value,"all")||0)>0)));data.sort((a,b)=>config.sort?(String(a[config.sort]||"9999").localeCompare(String(b[config.sort]||"9999"))*(config.newest?-1:1)):String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));list.replaceChildren();if(!data.length)appendEmpty(list,raw.length?"No matching records.":"No "+config.label.toLowerCase()+" records yet.");for(const r of data)list.append(recordCard(key,config,r))}
  q.oninput=refresh;refresh();
@@ -175,7 +198,7 @@ function start(options){
  if(grid)for(const b of grid.querySelectorAll("[data-legal-tool]")){const id=b.dataset.legalTool;if(hasTool(id))b.onclick=()=>choose(id);else b.disabled=true}
  renderView();
 }
-window.AOPLegalTools={start,render:renderView,setTool,hasTool,dismissEditor,canLeave};
+window.AOPLegalTools={start,render:renderView,setTool,hasTool,dismissEditor,canLeave,newRecord};
 })();
 
 

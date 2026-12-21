@@ -1,0 +1,85 @@
+/* Advocate Office PRO V6 — signed-in workspace only. */
+header.aop-office-header .v6-account{position:relative;flex:none;color:#fff;z-index:25}
+header.aop-office-header .v6-account>summary{display:flex;align-items:center;gap:6px;list-style:none;cursor:pointer;border:1px solid #8296a9;border-radius:12px;background:#ffffff0e;padding:7px 10px;font-size:12px;font-weight:700;min-height:44px}
+header.aop-office-header .v6-account>summary::-webkit-details-marker{display:none}
+header.aop-office-header .v6-account>summary .aop-secondary{font-size:10px}
+.v6-user-icon{color:#e9c375;font-size:20px;line-height:1}
+header.aop-office-header .v6-account-menu{position:absolute;right:0;top:calc(100% + 8px);width:min(255px,calc(100vw - 30px));padding:10px;display:grid;gap:8px;border:1px solid #d5dfeb;border-radius:14px;box-shadow:0 14px 40px #10263d35;background:#fff;color:#172d47}
+header.aop-office-header .v6-account:not([open]) .v6-account-menu{display:none}
+header.aop-office-header .v6-account-menu .btn{background:#f2f6fc!important;border:1px solid #d2dfeb!important;color:#14243a!important;min-height:44px;white-space:normal;font-size:13px;margin:0;text-align:left;}
+header.aop-office-header .v6-account-menu #publicLogout{color:#922b31!important;border-color:#e9cad0!important;background:#fff5f5!important}
+.v6-accessibility{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 9px;font-size:13px;cursor:pointer}
+.v6-accessibility input{width:20px;height:20px;flex:none;accent-color:#a06e23}
+.v6-desktop-create,.v6-mobile-create{border:none;cursor:pointer;font-family:inherit;font-weight:750;color:#102a43;background:#efc875}
+.v6-desktop-create{border-radius:13px;min-height:48px;padding:9px 12px}
+.mobile-nav #v6MobileCreate{background:#efc875;color:#102a43;border-radius:15px;min-height:54px;box-shadow:0 2px 9px #0002}
+.mobile-nav #v6MobileCreate .aop-secondary{color:#253945}
+.v6-create-dialog{width:min(490px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 38px);padding:18px;border:1px solid #d1ddeb;border-radius:21px;box-shadow:0 18px 70px #071b384d;background:#fff;color:#14243a;overflow:auto}
+.v6-create-dialog::backdrop{background:#081b32a0;backdrop-filter:blur(3px)}
+.v6-create-dialog[open]{animation:v6Slide .22s ease both}
+@keyframes v6Slide{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.v6-create-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.v6-create-heading h2{margin:0;font-size:20px}
+.v6-create-heading button{min-width:44px;min-height:44px;margin:0}
+.v6-create-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.v6-create-grid button{display:flex;align-items:center;gap:9px;border:1px solid #d8e2ee;border-radius:13px;background:#f6f9fc;color:#14243a;text-align:left;padding:11px;min-height:72px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;overflow-wrap:anywhere;min-width:0}
+.v6-create-grid button>span:nth-child(2){flex:1;min-width:0}
+.v6-create-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;background:#faeccb;border-radius:10px;color:#9a6518;font-size:19px}
+.v6-create-grid button:disabled{opacity:.5;cursor:not-allowed}
+#dashboard .v6-layout-pref{border:1px solid #d7e1ed;border-radius:14px;background:#fff;padding:8px 13px;min-width:0}
+#dashboard .v6-layout-pref summary{font-weight:700;cursor:pointer;min-height:44px;padding:10px 0;color:#244762}
+#dashboard .v6-layout-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #e5edf4}
+#dashboard .v6-layout-row strong{min-width:0;font-size:13px;overflow-wrap:anywhere}
+#dashboard .v6-layout-row button{margin:0;width:44px;height:44px;min-height:44px;padding:5px;font-size:18px}
+#dashboard #v6ResetLayout{min-height:44px;margin-top:8px}
+#dashboard .v6-recent-rows{display:grid;gap:7px}
+#dashboard .v6-recent-row{border:1px solid #e1e8f0;background:#f6f9fc;color:#183149;border-radius:12px;padding:11px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font:inherit;cursor:pointer;min-height:56px;min-width:0}
+#dashboard .v6-recent-row>span:first-child{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+#dashboard .v6-recent-row strong{font-size:14px}
+#dashboard .v6-recent-row small{font-size:11px;color:#52697e}
+#dashboard .v6-finance-row{margin:11px 0 13px}
+#dashboard .v6-finance-label,#dashboard .v6-finance-net{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+#dashboard .v6-finance-net{border-top:1px solid #dce4ee;margin:12px 0;padding:12px 0 0;font-weight:700}
+#dashboard .v6-finance-row progress{width:100%;height:12px;appearance:none;display:block;overflow:hidden;border:0;border-radius:99px;margin-top:6px;accent-color:#1e956b;background:#edf2f8}
+#dashboard .v6-finance-row progress::-webkit-progress-bar{background:#e6edf5;border-radius:99px}
+#dashboard .v6-finance-row progress::-webkit-progress-value{background:#23865f;border-radius:99px}
+#dashboard .v6-finance-row progress.expense::-webkit-progress-value{background:#c58b36}
+#dashboard .v6-finance-row progress.expense{accent-color:#c58b36}
+.v6-case-timeline{border:1px solid #dce5ef;background:#f6f9fc;color:#14243a;border-radius:12px;padding:9px 12px;min-width:0}
+.v6-case-timeline summary{cursor:pointer;font-size:13px;font-weight:690;line-height:1.4;min-height:36px;padding:5px 0}
+.v6-case-timeline .v6-timeline-list{list-style:none;padding:5px 0 5px 14px;margin:0}
+.v6-timeline-list li{position:relative;border-left:2px solid #cddae6;padding:0 0 12px 13px;display:grid;gap:4px;font-size:12px;overflow-wrap:anywhere}
+.v6-timeline-list li::before{content:"";position:absolute;width:8px;height:8px;top:3px;left:-5px;background:#c99b3b;border-radius:50%}
+.v6-timeline-list li span,.v6-timeline-list li small{color:#52697e}
+.v6-form-steps{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:8px 0;margin:8px 0 12px;background:#fff}
+.v6-form-steps button{border:1px solid #d4e1ed;background:#f4f8fc;color:#24435e;border-radius:11px;font:inherit;font-size:12px;font-weight:700;min-height:48px;padding:8px;cursor:pointer;overflow-wrap:anywhere}
+#v6BillDetails,#v6FeeItems,#v6BillReview{scroll-margin-top:84px}
+.v6-immersive header.aop-office-header,.v6-immersive .tabs,.v6-immersive .mobile-nav,.v6-immersive .mobile-menu,.v6-immersive .aop-office-footer,.v6-immersive #officeNavBar{display:none!important}
+.v6-immersive main{display:block!important;margin:0 auto!important;max-width:1400px!important;width:100%;padding:0 8px!important}
+.v6-immersive #invoicePreview{padding:5px;background:#fff;max-width:100%;margin:0!important}
+.v6-immersive #invoicePreview .actions{position:sticky;top:0;z-index:5;background:#fff;padding:8px;box-shadow:0 4px 10px #14243a10}
+.v6-immersive #invoicePreview .legal-sheet{max-width:min(100%,960px);margin:0 auto}
+#loadingNotice{position:relative;padding-bottom:14px}
+body.locked #loadingNotice:not([hidden])::after{content:"";position:absolute;bottom:0;left:0;width:100%;height:5px;border-radius:20px;background:linear-gradient(90deg,#cbd9e8 15%,#e6b963 48%,#cbd9e8 80%);background-size:200% 100%;animation:v6Loading 1.5s linear infinite}
+@keyframes v6Loading{to{background-position:-200% 0}}
+:root[data-v6-large=yes] {font-size:18px}
+:root[data-v6-large=yes] .page :is(input,select,textarea,button,label,summary),:root[data-v6-large=yes] .tabs .tab{font-size:max(15px,1rem)}
+:root[data-v6-large=yes] #dashboard .smart-metric-copy>span,:root[data-v6-large=yes] #dashboard .home-shortcut strong{font-size:15px}
+:root[data-v6-large=yes] #dashboard .aop-secondary{font-size:12px}
+@media(min-width:1024px){
+ body:not(.print-invoice):not(.v6-immersive)>main{max-width:1440px;margin:18px auto;display:grid;grid-template-columns:minmax(185px,218px) minmax(0,1fr);gap:17px;align-items:start;padding:0 16px}
+ body:not(.print-invoice):not(.v6-immersive)>main>.tabs{grid-column:1;grid-row:1/span 6;position:sticky;top:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;background:#102a43;border:1px solid #264560;border-radius:18px;padding:12px;align-content:start;max-height:calc(100dvh - 25px);overflow:auto;margin:0;box-shadow:0 7px 18px #112c4318}
+ body:not(.print-invoice):not(.v6-immersive)>main>.tabs>.tab{text-align:left;min-height:48px;width:100%;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start;background:transparent;border:1px solid transparent;color:#dce8f6;padding:11px 12px;border-radius:11px}
+ body:not(.print-invoice):not(.v6-immersive)>main>.tabs>.tab.active{background:#304e68;border-left:3px solid #e9bf6c;color:#ffe3a8}
+ body:not(.print-invoice):not(.v6-immersive)>main>.tabs .aop-secondary{display:block;color:#c4d6e9;font-size:11px;margin-top:3px}
+ body:not(.print-invoice):not(.v6-immersive)>main>.tabs .v6-desktop-create .aop-secondary{display:block;color:#273e50}
+ body:not(.print-invoice):not(.v6-immersive)>main>:not(.tabs){grid-column:2;min-width:0;width:100%;max-width:100%}
+ #dashboard .home-legal-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:1023px){.v6-desktop-create{display:none}}
+@media(max-width:760px){.v6-create-dialog{width:min(100% - 16px,490px);margin:auto auto 10px;padding:15px;max-height:calc(100dvh - 25px)}.v6-create-grid{gap:7px}.v6-create-grid button{padding:9px;min-height:64px;font-size:12px}.v6-create-icon{width:30px;height:30px}.v6-form-steps button{font-size:11px;padding:6px}.v6-form-steps{position:relative}.v6-form-steps .aop-secondary{font-size:10px}#v6BillDetails,#v6FeeItems,#v6BillReview{scroll-margin-top:14px}.mobile-nav{touch-action:pan-y}.v6-immersive main{padding:0 4px!important}header.aop-office-header .v6-account>summary{min-height:42px}}
+@media(max-width:345px){.v6-create-grid{grid-template-columns:1fr}.v6-form-steps{gap:3px}.v6-form-steps button{font-size:10px}.v6-create-dialog{padding:12px}}
+@media(prefers-reduced-motion:reduce){.v6-create-dialog,#loadingNotice::after{animation:none!important}.v6-form-steps{scroll-behavior:auto}}
+@media print{.v6-create-dialog,.v6-form-steps,.v6-account,.v6-desktop-create,.v6-layout-pref{display:none!important}}
+
+.v6-draft-recovery{border:1px solid #d7e1eb;background:#f4f8fc;border-radius:13px;padding:12px;margin:12px 0;display:grid;gap:7px}.v6-draft-recovery .legal-muted{font-size:12px;margin:0;color:#52697e}.v6-draft-opt{display:flex;align-items:center;gap:9px;font-size:13px;line-height:1.4;min-height:44px}.v6-draft-opt input{width:20px;height:20px;flex:none;accent-color:#9c6b22}.v6-draft-recovery button{min-height:44px}

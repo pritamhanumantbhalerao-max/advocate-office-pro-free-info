@@ -35,7 +35,7 @@ $("setPasswordForm").addEventListener("submit",e=>{e.preventDefault();run(async(
 $("logout").addEventListener("click",()=>run(async()=>{err(await client.auth.signOut({scope:"local"}));location.replace("/admin.html");}));
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=String(text??"");if(cls)n.className=cls;if(tag==="button"||tag==="option"){n.dataset.aopUi=String(text??"");window.AOPL10n?.mark(n,text);}return n;}
 const date=v=>v?new Date(v).toLocaleString("en-IN"):"—";
-let search="",ticketPage=0,rows=[],panel="overview";
+let search="",ticketPage=0,rows=[],panel="overview",auditRows=[];
 function val(id,v){$(id).textContent=String(v??"—");}
 function setPanel(id){panel=id;for(const b of document.querySelectorAll("[data-panel]")){const yes=b.dataset.panel===id;b.classList.toggle("selected",yes);b.setAttribute("aria-pressed",String(yes));if(yes){const title=b.dataset.aopAdminTitle||b.textContent;val("panelTitle",title);$("panelTitle").dataset.aopUi=title;window.AOPL10n?.mark($("panelTitle"),title);}}for(const s of document.querySelectorAll("[data-view]"))s.hidden=s.dataset.view!==id;}
 function navigate(id){setPanel(id);if(panel==="support")run(loadTickets);if(panel==="notices")run(loadPush);if(panel==="revenue")run(loadAds);}
@@ -43,13 +43,31 @@ for(const b of document.querySelectorAll("[data-panel]"))b.addEventListener("cli
 async function loadUsers(){
 const d=await api("list",{page,search});rows=d.users;
 for(const [id,v] of Object.entries({total:d.usernameCount,blocked:d.blockedCount,sessions:d.verifiedSessions,analyticsSessions:d.verifiedSessions,phone:d.phoneMappings,legacy:d.legacyMappings}))val(id,v);
-const body=$("users");body.replaceChildren();
-for(const a of rows){const tr=document.createElement("tr");tr.append(node("td",a.username),node("td",date(a.createdAt)),node("td",a.blocked?"Blocked":a.active?"Enabled":"Pending",a.blocked?"blocked":""));const td=document.createElement("td"),btn=node("button",a.blocked?"Unblock":"Block",a.blocked?"secondary":"danger");btn.addEventListener("click",async()=>{if(!await confirmModal((a.blocked?"Unblock ":"Block ")+a.username+"? Blocking revokes office access; records are retained."))return;run(async()=>{await api(a.blocked?"unblock":"block",{userId:a.id});await loadUsers();status("Account updated.");});});td.append(btn);tr.append(td);body.append(tr);}
-if(!rows.length){const tr=document.createElement("tr"),td=node("td","No matching username accounts.");td.colSpan=4;tr.append(td);body.append(tr);}
+val("v6Unblocked",Math.max(0,Number(d.usernameCount)||0)-Math.min(Math.max(0,Number(d.blockedCount)||0),Math.max(0,Number(d.usernameCount)||0)));renderUserPage();
 val("page","Page "+(d.page+1)+" · "+d.matchingCount+" matching");$("previous").disabled=d.page===0;$("next").disabled=(d.page+1)*25>=d.matchingCount;
-$("csv").disabled=!rows.length;
-$("audit").replaceChildren();for(const a of d.audit)$("audit").append(node("li",date(a.created_at)+" · "+a.action+" · "+a.outcome));if(!d.audit.length)$("audit").append(node("li","No recorded management actions."));
+$("csv").disabled=!filteredUserPage().length;
+auditRows=Array.isArray(d.audit)?d.audit:[];renderAudit();
 }
+
+function filteredUserPage(){
+ const filter=$("v6StatusFilter").value,sort=$("v6UserSort").value,statusOf=a=>a.blocked?"blocked":a.active?"enabled":"pending";
+ const visible=rows.filter(a=>filter==="all"||statusOf(a)===filter);
+ if(sort==="name")visible.sort((a,b)=>String(a.username||"").localeCompare(String(b.username||""),"en-IN"));
+ else visible.sort((a,b)=>{const x=Date.parse(a.createdAt)||0,y=Date.parse(b.createdAt)||0;return sort==="old"?x-y:y-x});return visible;
+}
+function renderUserPage(){
+ const visibleRows=filteredUserPage();const body=$("users");body.replaceChildren();
+for(const a of visibleRows){const tr=document.createElement("tr");tr.append(node("td",a.username),node("td",date(a.createdAt)),node("td",a.blocked?"Blocked":a.active?"Enabled":"Pending",a.blocked?"blocked":""));tr.children[0].dataset.label="Username";tr.children[1].dataset.label="Created";tr.children[2].dataset.label="Status";const td=document.createElement("td");td.dataset.label="Action";const btn=node("button",a.blocked?"Unblock":"Block",a.blocked?"secondary":"danger");btn.addEventListener("click",async()=>{if(!await confirmModal((a.blocked?"Unblock ":"Block ")+a.username+"? Blocking revokes office access; records are retained."))return;run(async()=>{await api(a.blocked?"unblock":"block",{userId:a.id});await loadUsers();status("Account updated.");});});td.append(btn);tr.append(td);body.append(tr);}
+if(!visibleRows.length){const tr=document.createElement("tr"),td=node("td","No matching username accounts.");td.colSpan=4;td.dataset.empty="true";tr.append(td);body.append(tr);}
+
+ val("v6PageFiltered",visibleRows.length+" of "+rows.length+" accounts on this page");$("csv").disabled=!visibleRows.length;
+}
+function renderAudit(){
+ const q=$("v6AuditSearch").value.trim().toLowerCase(),items=auditRows.filter(a=>[a.action,a.outcome,date(a.created_at)].some(v=>String(v||"").toLowerCase().includes(q)));$("audit").replaceChildren();
+ for(const a of items)$("audit").append(node("li",date(a.created_at)+" · "+a.action+" · "+a.outcome));if(!items.length)$("audit").append(node("li",q?"No matching recorded actions.":"No recorded management actions."));
+}
+$("v6StatusFilter").addEventListener("change",renderUserPage);$("v6UserSort").addEventListener("change",renderUserPage);$("v6AuditSearch").addEventListener("input",renderAudit);
+
 async function loadPlatform(){
 const d=await api("platform");const s=d.settings;
 const w=Number(d.registrations.week),m=Number(d.registrations.month);const max=Math.max(1,Number.isFinite(w)?w:0,Number.isFinite(m)?m:0);for(const [id,n] of [["Week",w],["Month",m]]){const bar=$("bar"+id);bar.max=max;bar.value=Number.isFinite(n)?Math.max(0,n):0;val("bar"+id+"Value",Number.isFinite(n)?n:"—");}
@@ -61,11 +79,11 @@ if(!d.notices.length)list.append(node("p","No announcements yet."));
 }
 async function loadTickets(){const d=await api("tickets",{page:ticketPage,filter:$("ticketFilter").value});const list=$("tickets");list.replaceChildren();for(const t of d.tickets){const item=node("div","","item"),select=document.createElement("select"),reply=document.createElement("textarea"),btn=node("button","Save reply & status");select.setAttribute("aria-label","Ticket status");for(const [v,label] of [["open","Open"],["in_progress","In progress"],["resolved","Resolved"]]){let o=node("option",label);o.value=v;select.append(o);}select.value=t.status;reply.value=t.reply;reply.maxLength=1000;reply.rows=3;reply.placeholder="Reply to this user";reply.setAttribute("aria-label","Support reply");item.append(node("strong",t.username+" · "+t.category),node("p",date(t.created_at)),node("p",t.message),select,reply,btn);btn.addEventListener("click",()=>run(async()=>{await api("ticket_update",{id:t.id,status:select.value,reply:reply.value});await loadTickets();await loadPlatform();await loadUsers();status("Support request updated.");}));list.append(item);}if(!d.tickets.length)list.append(node("p","No matching support requests."));val("ticketPage","Page "+(d.page+1)+" · "+d.count+" requests");$("ticketPrev").disabled=d.page===0;$("ticketNext").disabled=(d.page+1)*25>=d.count;}
 async function load(){await Promise.all([loadUsers(),loadPlatform()]);val("lastRefresh","Data refreshed "+date(new Date().toISOString()));$("overviewCsv").disabled=false;$("overviewPrint").disabled=false;if(panel==="support")await loadTickets();if(panel==="notices")await loadPush();if(panel==="revenue")await loadAds();}
-$("clearSearch").addEventListener("click",()=>run(async()=>{$("search").value="";search="";page=0;await loadUsers();}));
+$("clearSearch").addEventListener("click",()=>run(async()=>{$("search").value="";$("v6StatusFilter").value="all";$("v6UserSort").value="recent";search="";page=0;await loadUsers();}));
 $("overviewPrint").addEventListener("click",()=>{if(panel==="overview")window.print();});
-$("overviewCsv").addEventListener("click",()=>{const ids=[["Username accounts","total"],["Verified sessions","sessions"],["Blocked accounts","blocked"],["Registrations (7 days)","week"],["Registrations (30 days)","month"],["Open support tickets","open"],["Legacy phone mappings","phone"],["Legacy email mappings","legacy"],["Registration status","signupStatus"],["Last refresh","lastRefresh"]];const quote=v=>'"'+String(v??"").replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';const csv=[["Metric","Value"],...ids.map(([n,id])=>[n,$(id).textContent])].map(r=>r.map(quote).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="advpro-platform-overview.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);});
+$("overviewCsv").addEventListener("click",()=>{const ids=[["Username accounts","total"],["Verified sessions","sessions"],["Blocked accounts","blocked"],["Unblocked accounts","v6Unblocked"],["Registrations (7 days)","week"],["Registrations (30 days)","month"],["Open support tickets","open"],["Legacy phone mappings","phone"],["Legacy email mappings","legacy"],["Registration status","signupStatus"],["Last refresh","lastRefresh"]];const quote=v=>'"'+String(v??"").replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';const csv=[["Metric","Value"],...ids.map(([n,id])=>[n,$(id).textContent])].map(r=>r.map(quote).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="advpro-platform-overview.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);});
 $("searchForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{search=$("search").value.trim();page=0;await loadUsers();});});
-$("csv").addEventListener("click",()=>{const safe=v=>'"'+String(v??"").replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';const csv=[["Username","Created","Status"],...rows.map(a=>[a.username,a.createdAt,a.blocked?"Blocked":a.active?"Enabled":"Pending"])].map(r=>r.map(safe).join(",")).join("\r\n");const objectUrl=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=objectUrl;a.download="advpro-users-page-"+(page+1)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(objectUrl),2000);});
+$("csv").addEventListener("click",()=>{const safe=v=>'"'+String(v??"").replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';const csv=[["Username","Created","Status"],...filteredUserPage().map(a=>[a.username,a.createdAt,a.blocked?"Blocked":a.active?"Enabled":"Pending"])].map(r=>r.map(safe).join(",")).join("\r\n");const objectUrl=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=objectUrl;a.download="advpro-users-page-"+(page+1)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(objectUrl),2000);});
 $("reload").addEventListener("click",()=>run(load));$("previous").addEventListener("click",()=>run(async()=>{page=Math.max(0,page-1);await loadUsers();}));$("next").addEventListener("click",()=>run(async()=>{page++;await loadUsers();}));
 $("settingsForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await api("settings",{signup_open:$("signupOpen").checked,support_open:$("supportOpen").checked,maintenance_notice:$("maintenance").value,app_version:$("version").value,app_url:$("appLink").value,app_message:$("appMessage").value});await loadPlatform();await loadUsers();status("Platform settings saved.");});});
 $("noticeForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{const start=$("noticeStart").value,end=$("noticeEnd").value;await api("announce",{title:$("noticeTitle").value,message:$("noticeMessage").value,starts_at:start?new Date(start).toISOString():null,ends_at:end?new Date(end).toISOString():null});$("noticeForm").reset();await loadPlatform();await loadUsers();status("Announcement saved.");});});

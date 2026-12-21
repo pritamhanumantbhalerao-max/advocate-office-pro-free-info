@@ -20,12 +20,13 @@ async function verifiedSession(){
 window.verifiedSession=verifiedSession;
 window.usernameStatus=async()=>{const s=await supabase.auth.getSession();if(!s.data.session)throw Error("Sign in again.");return call({action:"status"},s.data.session.access_token);};
 if($("authForm")){
- let mode="login",busy=false;
+ let mode="login",busy=false;const rememberedKey="advpro-remembered-username-v1",remember=$("v6RememberUsername"),rememberWrap=$("v6RememberWrap");
+ if(remember){try{const value=localStorage.getItem(rememberedKey);if(value&&/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(value)){remember.checked=true;$("username").value=value}}catch{}remember.addEventListener("change",()=>{if(!remember.checked){try{localStorage.removeItem(rememberedKey)}catch{}}});}
  const ui=(id,t)=>{const el=$(id);delete el.dataset.aopUi;delete el.dataset.aopRendered;el.textContent=t;window.AOPL10n?.mark(el,t);};
  const setBusy=value=>{busy=value;for(const id of ["submitButton","legacySubmit","loginMode","registerMode"])$(id).disabled=value;};
  function setMode(m){
   if(busy)return;mode=m;msg("message","");const signup=m==="signup",convert=m==="convert";
-  $("modes").hidden=convert;$("legacyDetails").hidden=m!=="login";$("loginMode").setAttribute("aria-pressed",String(m==="login"));$("registerMode").setAttribute("aria-pressed",String(signup));
+  if(rememberWrap)rememberWrap.hidden=m!=="login";$("modes").hidden=convert;$("legacyDetails").hidden=m!=="login";$("loginMode").setAttribute("aria-pressed",String(m==="login"));$("registerMode").setAttribute("aria-pressed",String(signup));
   ui("formTitle",signup?"Create your free office":convert?"Set your new username":"Sign in to your office");
   ui("intro",signup?"Create an account with your username, password and mobile number. No OTP or email verification.":convert?"Keep your existing office records. Choose a username and password for future logins.":"Enter your username and password. No login OTP.");
   $("signupMobileBlock").hidden=!signup;$("signupRecoveryHint").hidden=!signup;$("signupMobile").required=signup;$("usernameBlock").hidden=false;$("username").required=true;$("passwordBlock").hidden=false;$("password").required=true;
@@ -52,7 +53,7 @@ if($("authForm")){
    let token;if(mode==="convert"){const r=await supabase.auth.getSession();token=r.data.session?.access_token;if(!token)throw Error("Your verified session expired. Sign in again.");}
    const d=await call({action:mode,username,password,...(mode==="signup"?{mobile}:{})},token);$("password").value="";$("confirmPassword").value="";
    if(!await establish(d)){if(mode==="signup"&&d.created){setBusy(false);setMode("login");msg("message","Account created. Sign in using your username and password.");return;}throw Error("Could not establish session. Please sign in again.");}
-   location.replace(mode==="convert"?"/email-login.html?mode=link":"/office.html");
+   if(mode==="login"&&remember){try{if(remember.checked)localStorage.setItem(rememberedKey,username);else localStorage.removeItem(rememberedKey)}catch{}}location.replace(mode==="convert"?"/email-login.html?mode=link":"/office.html");
   }catch(err){msg("message",err.message||"Unable to sign in.",true);}finally{setBusy(false);}
  });
  $("legacyForm").addEventListener("submit",async e=>{
