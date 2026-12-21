@@ -14,3 +14,15 @@
 @media print{.aop-language-picker{display:none!important}}
 .aop-auth-language{display:flex;justify-content:flex-end;margin:0 0 14px}.auth-tabs .aop-secondary{display:block;font-size:10px;line-height:1.25}.auth-tabs .aop-secondary::before{content:none}.login-features .aop-secondary{display:block;font-size:10px;line-height:1.25}.login-features .aop-secondary::before{content:none}
 .topbar .wrap{flex-wrap:wrap;padding-block:10px}.topbar nav{min-width:0;flex-wrap:wrap;justify-content:flex-end}.topbar .button{gap:4px}.hero h1 .aop-secondary{display:block;font-size:.58em;line-height:1.25;margin-top:10px;letter-spacing:0}.hero h1 .aop-secondary::before{content:none}.hero .button{gap:4px}.auth-page .login-features>span{display:block;overflow-wrap:anywhere}.auth-page .login-features>span>.aop-secondary{display:block;padding:0;margin:1px 0 0;background:transparent;border:0;line-height:1.25;font-size:10px}.auth-page .login-features>span>.aop-secondary::before{display:none}.auth-tabs button{white-space:normal}.auth-tabs .aop-secondary{display:block;overflow-wrap:anywhere}.auth-brand .auth-edition .aop-secondary{font-size:10px}@media(max-width:760px){.topbar .wrap{padding:10px 14px;gap:8px}.topbar nav{width:100%;justify-content:flex-end}.topbar .button{font-size:13px;padding:7px 12px;min-height:36px}.topbar .aop-language-picker{margin-left:0}.hero .button{flex-wrap:wrap}}
+
+/* A secondary line wraps safely in forms, tools, and the admin workspace. */
+[data-aop-lang-scope="admin"] .header-actions{flex-wrap:wrap}
+[data-aop-lang-scope="admin"] .sidebar .aop-secondary{font-size:11px;display:block;line-height:1.25;white-space:normal}
+[data-aop-lang-scope="admin"] .sidebar .aop-secondary::before{content:none}
+[data-aop-lang-scope="admin"] .sidebar button{min-width:135px;white-space:normal}
+[data-aop-lang-scope="admin"] .tile span .aop-secondary{display:block;font-size:11px}
+[data-aop-lang-scope="admin"] .tile span .aop-secondary::before{content:none}
+.legal-field label .aop-secondary,.field label .aop-secondary{font-size:.84em;font-weight:500}
+.legal-actions button,.legal-toolbar button{white-space:normal;overflow-wrap:anywhere}
+.aop-secondary{max-width:100%}
+@media(max-width:800px){[data-aop-lang-scope="admin"] header{gap:8px}[data-aop-lang-scope="admin"] .header-actions{justify-content:flex-end;max-width:100%}[data-aop-lang-scope="admin"] .sidebar button{min-width:110px}.legal-toolbar{flex-wrap:wrap}}
