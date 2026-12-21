@@ -1,0 +1,15 @@
+/* Subscription summary; separate from invoices and wallet balances. */
+.aop-subscription-card{box-sizing:border-box;margin:14px 0;padding:16px 18px;border:1px solid #caa456;border-radius:15px;background:linear-gradient(120deg,#13253e,#233f60);color:#fff;box-shadow:0 8px 24px #111e3220;overflow-wrap:anywhere;text-align:left}
+.aop-subscription-card h2,.aop-subscription-card h3{margin:0 0 6px!important;color:#fff!important;font-size:1.04rem;line-height:1.4}
+.aop-subscription-card p{margin:5px 0!important;color:#e5ecf5!important;font-size:.87rem;line-height:1.5}
+.aop-subscription-card .plan-price{font-size:1.25rem;font-weight:800;color:#f5d68d;line-height:1.2}
+.aop-subscription-card .plan-kicker{color:#f5d68d!important;font-size:.75rem;font-weight:700;letter-spacing:.02em}
+.aop-subscription-card .plan-flex{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.aop-subscription-card .plan-current{min-width:160px;flex:1}
+.aop-subscription-card .plan-meta{border-top:1px solid #ffffff30;padding-top:10px;margin-top:11px}
+.aop-subscription-card .plan-refresh{background:transparent;border:1px solid #e6c57a;border-radius:9px;color:#fff;padding:8px 12px;font:inherit;font-size:.82rem;cursor:pointer;min-height:40px}
+.aop-subscription-card .plan-refresh:disabled{opacity:.6;cursor:wait}
+.aop-subscription-card .plan-refresh:focus-visible{outline:3px solid #f5d68d;outline-offset:3px}
+.aop-subscription-card .plan-label{font-weight:700;color:#f5d68d!important}
+@media(max-width:600px){.aop-subscription-card{margin:10px 0;padding:13px}.aop-subscription-card .plan-flex{gap:8px}.aop-subscription-card .plan-current{min-width:100%}}
+@media print{.aop-subscription-card{display:none!important}}
