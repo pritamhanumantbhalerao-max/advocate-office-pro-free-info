@@ -113,14 +113,14 @@ function homePaymentReminders(){
  }
 }
 function homeCourtReminders(){
- const now=today(),next=new Date(now+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);const end=next.toISOString().slice(0,10);
- const list=(db.ecourtCases||[]).filter(x=>!caseDisposed(x)&&caseValidDay(x.date_next_list)&&x.date_next_list>=now&&x.date_next_list<=end).sort((a,b)=>a.date_next_list.localeCompare(b.date_next_list));
+ const now=today();
+ const list=(db.ecourtCases||[]).filter(x=>!caseDisposed(x)&&caseValidDay(x.date_next_list)&&x.date_next_list===now).sort((a,b)=>a.date_next_list.localeCompare(b.date_next_list));
  const host=$('hearingRows');host.replaceChildren();$('hearingNotice').hidden=false;
- if(!list.length){host.append(homeElem('div','home-empty','No saved hearings for today or tomorrow.'));return}
+ if(!list.length){const empty=homeElem('div','home-empty');smartLabel(empty,'homeNoHearingsToday');host.append(empty);return}
  for(const x of list){
   const d=new Date(x.date_next_list+'T00:00:00Z'),row=homeElem('article','home-hearing'+(x.date_next_list===now?' is-today':'')),tile=homeElem('div','home-date-tile'),info=homeElem('div','home-hearing-info');
   tile.append(homeElem('strong','',String(d.getUTCDate()).padStart(2,'0')),homeElem('span','',new Intl.DateTimeFormat('en-IN',{timeZone:'UTC',month:'short'}).format(d)));
-  info.append(homeElem('strong','',casePartyTitle(x)),homeElem('span','',(x.date_next_list===now?'Today · ':'Tomorrow · ')+caseTitle(x)),homeElem('span','',[x.establishment_name,x.purpose_name].filter(Boolean).join(' · ')||'Court / stage not recorded'),homeBtn('Case details','light',()=>editLocalCase(x)));
+  info.append(homeElem('strong','',casePartyTitle(x)),homeElem('span','','Today · '+caseTitle(x)),homeElem('span','',[x.establishment_name,x.purpose_name].filter(Boolean).join(' · ')||'Court / stage not recorded'),homeBtn('Case details','light',()=>editLocalCase(x)));
   row.append(tile,info);host.append(row)
  }
 }
@@ -147,9 +147,8 @@ function syncHomeProfile(){
 }
 
 /* Smart home: read-only counts and search over the authenticated workspace already in memory. */
-const smartDefaultTools=['notice','draft','calculator','limitation'];
-let smartFavorites=null,smartShowAll=false,smartPending=0,smartSaved=false;
-const smartL10n={"smartSearch":{"en":"Search your office","mr":"कार्यालयात शोधा"},"smartOverview":{"en":"Today's overview","mr":"आजचा आढावा"},"smartHearings":{"en":"Today's hearings","mr":"आजच्या सुनावण्या"},"smartUpcoming":{"en":"Next 7 days","mr":"पुढील ७ दिवस"},"smartTasks":{"en":"Open tasks","mr":"प्रलंबित कामे"},"smartQuick":{"en":"Quick actions","mr":"जलद कृती"},"smartClient":{"en":"New client","mr":"नवीन पक्षकार"},"smartExpense":{"en":"Add expense","mr":"खर्च जोडा"},"smartProfile":{"en":"Office details","mr":"कार्यालयाची माहिती"},"smartAllTools":{"en":"Show all tools","mr":"सर्व साधने दाखवा"},"smartFavorites":{"en":"Show favorites","mr":"आवडती साधने दाखवा"},"smartCustomize":{"en":"Choose favorite tools","mr":"आवडती साधने निवडा"},"smartReminders":{"en":"Reminder center","mr":"स्मरणपत्र केंद्र"},"smartAppointments":{"en":"Today's appointments","mr":"आजच्या भेटी"},"smartDueTasks":{"en":"Tasks due today or earlier","mr":"आजची किंवा थकीत कामे"},"smartDueFees":{"en":"Payment reminders due","mr":"बाकी फी स्मरणपत्रे"},"smartNoResults":{"en":"No matching saved records","mr":"जुळणारी नोंद नाही"},"smartLoaded":{"en":"Cloud data loaded","mr":"क्लाउड माहिती लोड झाली"},"smartSaving":{"en":"Saving changes…","mr":"बदल जतन होत आहेत…"},"smartSaved":{"en":"Changes saved","mr":"बदल जतन झाले"},"smartFailed":{"en":"Save failed – export backup","mr":"जतन अयशस्वी – बॅकअप घ्या"},"smartOffline":{"en":"Offline – connection needed","mr":"ऑफलाइन – इंटरनेट आवश्यक"},"smartHint":{"en":"Party name, CNR, client or invoice","mr":"पक्षकार, CNR, ग्राहक किंवा बिल"}};
+let smartPending=0,smartSaved=false;
+const smartL10n={"homeNoHearingsToday":{"en":"No saved hearings for today.","mr":"आज कोणतीही जतन केलेली सुनावणी नाही."},"smartSearch":{"en":"Search your office","mr":"कार्यालयात शोधा"},"smartOverview":{"en":"Today's overview","mr":"आजचा आढावा"},"smartHearings":{"en":"Today's hearings","mr":"आजच्या सुनावण्या"},"smartUpcoming":{"en":"Next 7 days","mr":"पुढील ७ दिवस"},"smartTasks":{"en":"Open tasks","mr":"प्रलंबित कामे"},"smartQuick":{"en":"Quick actions","mr":"जलद कृती"},"smartClient":{"en":"New client","mr":"नवीन पक्षकार"},"smartExpense":{"en":"Add expense","mr":"खर्च जोडा"},"smartProfile":{"en":"Office details","mr":"कार्यालयाची माहिती"},"smartAllTools":{"en":"Show all tools","mr":"सर्व साधने दाखवा"},"smartFavorites":{"en":"Show favorites","mr":"आवडती साधने दाखवा"},"smartCustomize":{"en":"Choose favorite tools","mr":"आवडती साधने निवडा"},"smartReminders":{"en":"Reminder center","mr":"स्मरणपत्र केंद्र"},"smartAppointments":{"en":"Today's appointments","mr":"आजच्या भेटी"},"smartDueTasks":{"en":"Tasks due today or earlier","mr":"आजची किंवा थकीत कामे"},"smartDueFees":{"en":"Payment reminders due","mr":"बाकी फी स्मरणपत्रे"},"smartNoResults":{"en":"No matching saved records","mr":"जुळणारी नोंद नाही"},"smartLoaded":{"en":"Cloud data loaded","mr":"क्लाउड माहिती लोड झाली"},"smartSaving":{"en":"Saving changes…","mr":"बदल जतन होत आहेत…"},"smartSaved":{"en":"Changes saved","mr":"बदल जतन झाले"},"smartFailed":{"en":"Save failed – export backup","mr":"जतन अयशस्वी – बॅकअप घ्या"},"smartOffline":{"en":"Offline – connection needed","mr":"ऑफलाइन – इंटरनेट आवश्यक"},"smartHint":{"en":"Party name, CNR, client or invoice","mr":"पक्षकार, CNR, ग्राहक किंवा बिल"}};
 function smartLabel(host,key){
  const row=smartL10n[key];if(!host||!row)return;
  const secondary=homeElem('span','aop-secondary aop-line',row.mr);
@@ -192,18 +191,9 @@ function smartSearch(){
  if(!merged.length){const el=homeElem('p','home-empty');smartLabel(el,'smartNoResults');host.append(el);return}
  for(const m of merged){const b=homeElem('button','smart-result');b.type='button';b.append(homeElem('strong','',m.title),homeElem('small','',m.type+(m.meta?' · '+m.meta:'')));b.onclick=()=>{input.value='';host.replaceChildren();host.hidden=true;m.open()};host.append(b)}
 }
-function smartFavoriteKey(){return 'advpro-smart-favorites-v1:'+String(cloud.userId||'')}
-function smartLoadFavorites(){
- if(smartFavorites)return;
- smartFavorites=new Set(smartDefaultTools);
- try{const v=JSON.parse(localStorage.getItem(smartFavoriteKey())||'null');if(Array.isArray(v))smartFavorites=new Set(v.filter(x=>typeof x==='string'))}catch{}
-}
 function smartRefreshTools(){
- const grid=$('homeLegalGrid');if(!grid)return;smartLoadFavorites();
- const tools=Array.from(grid.querySelectorAll('[data-legal-tool]'));
- const shown=smartShowAll||!tools.some(b=>smartFavorites.has(b.dataset.legalTool));
- for(const b of tools)b.hidden=!shown&&!smartFavorites.has(b.dataset.legalTool);
- const toggle=$('smartAllTools');toggle.setAttribute('aria-expanded',String(shown));smartLabel(toggle,shown?'smartFavorites':'smartAllTools');toggle.hidden=!tools.some(b=>smartFavorites.has(b.dataset.legalTool));
+ const grid=$('homeLegalGrid');if(!grid)return;
+ for(const card of grid.querySelectorAll('.home-legal-card'))card.hidden=false;
 }
 function renderSmartHome(){
  if(!$('smartToday'))return;const s=smartSnapshot();
@@ -314,16 +304,10 @@ function initSmartHome(){
  bind('smartReminderHearings',()=>smartFocusSection('hearingNotice'));bind('smartReminderTasks',()=>navigateOffice('legalWorkspace','planner'));bind('smartReminderStaff',()=>navigateOffice('staffManagement'));bind('smartReminderAppointments',()=>navigateOffice('legalWorkspace','appointment'));bind('smartReminderFees',()=>smartFocusSection('paymentReminderRows'));
  const center=$('smartReminderCenter'),bell=$('smartReminderButton');bind('smartReminderButton',()=>{center.open=!center.open;if(center.open)center.scrollIntoView({block:'nearest',behavior:'smooth'})});center.addEventListener('toggle',()=>bell.setAttribute('aria-expanded',String(center.open)));
  for(const id of ['smartAddCase','smartAddClient','smartAddExpense'])$(id).disabled=!writable;
- bind('smartAddCase',()=>{if(writable)$('dashAddCase').click()});
+ bind('smartAddCase',()=>{if(writable){homeGoto('caseList');editLocalCase(null)}});
  bind('smartAddClient',()=>{if(writable){homeGoto('clients');$('cName').focus()}});
  bind('smartAddExpense',()=>{if(writable){homeGoto('wallet');walletQuick('expense')}});
- smartLoadFavorites();const options=$('smartFavoriteOptions');
- for(const b of $('homeLegalGrid').querySelectorAll('[data-legal-tool]')){
-   const id=b.dataset.legalTool,choice=homeElem('label',''),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=smartFavorites.has(id);
-   const title=homeElem('span','',b.querySelector('strong').textContent);const secondary=b.querySelector('[data-aop-l10n]');if(secondary)title.append(secondary.cloneNode(true));
-   checkbox.onchange=()=>{if(checkbox.checked)smartFavorites.add(id);else smartFavorites.delete(id);try{localStorage.setItem(smartFavoriteKey(),JSON.stringify([...smartFavorites]))}catch{}smartRefreshTools()};choice.append(checkbox,title);options.append(choice);
- }
- bind('smartAllTools',()=>{smartShowAll=!smartShowAll;smartRefreshTools()});smartRefreshTools();
+ smartRefreshTools();
  window.addEventListener('online',smartSync);window.addEventListener('offline',smartSync);renderSmartHome();
 }
 
@@ -339,8 +323,7 @@ function renderHomeV4(){
 function renderDashboard(){if($('dashboardV4'))renderHomeV4();else renderLegacyDashboard()}
 if($('dashboardV4')){
  for(const [id,tab] of [['premiumNewBill','newInvoice'],['premiumOpenCases','caseList'],['dashOpenWallet','wallet'],['dashOpenClients','clients'],['dashOpenInvoices','invoices'],['dashFeeInvoices','invoices'],['dashRecentAll','invoices'],['dashBackupSettings','settings'],['dashEditProfile','settings']])$(id).onclick=()=>homeGoto(tab);
- $('dashRemindersDiary').onclick=homeOpenDiary;$('premiumOpenDiary').onclick=homeOpenDiary;
- $('dashAddCase').disabled=!writable;$('dashAddCase').onclick=()=>{if(!writable)return;homeGoto('caseList');editLocalCase(null)};
+ $('dashRemindersDiary').onclick=homeOpenDiary;
 }
 
 async function shareWhatsApp(id){
@@ -793,7 +776,7 @@ for(const k of ['photo','stamp','signature']){
  $('brand_'+k).onchange=async e=>{if(!writable)return;const f=e.target.files[0];if(!f)return;try{if(!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>5*1024*1024)throw Error('Select a PNG, JPG or WebP under 5 MB.');let u=URL.createObjectURL(f),im=new Image();try{im.src=u;await im.decode();const c=document.createElement('canvas'),ratio=Math.min(1,500/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*ratio));c.height=Math.max(1,Math.round(im.height*ratio));c.getContext('2d').drawImage(im,0,0,c.width,c.height);const data=c.toDataURL('image/webp',.78);if(!validBrand(data))throw Error('Image is too large after resize');db.settings[k]=data;save();updateBranding();}finally{URL.revokeObjectURL(u)}}catch(e){window.AOPDialog.alert(e.message)}e.target.value=''};
  $('remove_'+k).onclick=()=>{if(!writable)return;delete db.settings[k];save();updateBranding()};
 }
-function renderHearings(){const now=today(),end=new Date(Date.now()+19800000+86400000).toISOString().slice(0,10);const upcoming=(db.ecourtCases||[]).filter(x=>!caseDisposed(x)&&x.date_next_list>=now&&x.date_next_list<=end).sort((a,b)=>a.date_next_list.localeCompare(b.date_next_list));$('hearingNotice').hidden=upcoming.length===0;$('hearingRows').replaceChildren();for(const x of upcoming){const row=document.createElement('p');row.textContent=x.date_next_list+' · '+(x.type_name||'')+' '+(x.reg_no||'')+' · '+(x.petparty_name||'')+' vs '+(x.resparty_name||'')+' · '+(x.establishment_name||'');$('hearingRows').append(row);}}
+function renderHearings(){homeCourtReminders();}
 $('liveFetch').disabled=true;$('liveStatus').textContent='Live court API is not connected. Use manual entry, TXT import or the official eCourts portal.';
 const accountNotice=$('accountNotice');accountNotice.hidden=!!writable;accountNotice.textContent=writable?'':'Read-only workspace · Contact the office owner if access is required.';$('planBadge').textContent='';$('planBadge').hidden=true;$('adminLink').hidden=!cloud.admin;
 if(!writable){$('accountNotice').classList.add('readonly-note');document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id||'',txt=(b.textContent||'').trim();if(/^(Save|Add|Delete|Edit|Record|Update|Complete|Reopen|Remove|Import|Restore)/i.test(txt)||/^(save|add|clear|remove|cashAdd|caseAdd|liveFetch|otAdd|proDocAdd|proExpenseAdd)/.test(id)){e.preventDefault();e.stopImmediatePropagation();window.AOPDialog.alert('This workspace is read-only.');}},true);for(const x of document.querySelectorAll('input[type=file]'))x.disabled=true}

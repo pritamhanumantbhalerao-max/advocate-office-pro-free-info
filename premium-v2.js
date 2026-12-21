@@ -15,23 +15,15 @@
     setMonth(n.toISOString().slice(0,10));renderCalendar();
   }
   function refreshData(){
-    const db=context.getData(),cases=Array.isArray(db?.ecourtCases)?db.ecourtCases:[], now=current(), [y,m,d]=now.split("-").map(Number),end=iso(y,m-1,d+7);
+    const db=context.getData(),cases=Array.isArray(db?.ecourtCases)?db.ecourtCases:[];
     indexed=new Map();
-    let active=0, upcoming=0;
     for(const item of cases){
       if(!item||context.isDisposed(item))continue;
-      active++;
       const date=item.date_next_list;if(!validDate(date))continue;
       if(!indexed.has(date))indexed.set(date,[]);
       indexed.get(date).push(item);
-      if(date>now&&date<=end)upcoming++;
     }
-    $("premiumPending").textContent=String(active);
-    $("premiumToday").textContent=String(indexed.get(now)?.length||0);
-    $("premiumUpcoming").textContent=String(upcoming);
-    $("premiumDate").textContent=format(now);
-    const next=[...indexed.keys()].filter(d=>d>=now).sort()[0];
-    $("premiumNextHearing").textContent=next?"Next saved hearing: "+format(next)+" · "+indexed.get(next).length+" case(s).":"No upcoming hearing dates saved.";
+    $("premiumDate").textContent=format(current());
   }
   function agenda(){
     $("diarySelected").textContent=format(selected);
@@ -70,19 +62,19 @@
   }
   function refresh(){if(!context)return;refreshData();renderCalendar()}
   function start(options){
-    if(context||!$("premiumDiary")||!$("premiumInsights"))return;
+    if(context||!$("premiumDiary"))return;
     context=options;
     document.body.setAttribute("data-theme","light");
     try{localStorage.removeItem("aop-free-premium-theme")}catch{}
     const navigate=tab=>{context.showTab(tab);window.scrollTo(0,0)};
     $("premiumNewBill").onclick=()=>navigate("newInvoice");
     $("premiumOpenCases").onclick=()=>navigate("caseList");
-    $("premiumOpenDiary").onclick=()=>{navigate("caseList");const details=$("caseDiaryDetails");if(details){details.open=true;details.scrollIntoView({block:"start",behavior:"smooth"})}};
+
     $("diaryPrev").onclick=()=>moveMonth(-1);
     $("diaryNext").onclick=()=>moveMonth(1);
     $("diaryToday").onclick=()=>{setMonth(current());refresh()};
     setMonth(current());refresh();
-    for(const id of ["premiumQuick","premiumInsights","premiumDiary"])$(id).hidden=false;
+    for(const id of ["premiumQuick","premiumDiary"])$(id).hidden=false;
   }
   window.AOPPremium={start,refresh};
 })();
