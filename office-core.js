@@ -713,8 +713,33 @@ function walletAccount(account){
   const a=String(account??'').trim().toLowerCase();
   return a==='cash'?'Cash':['bank','upi','bank transfer','cheque','neft','rtgs','imps'].includes(a)?'Bank':'Unclassified';
 }
+
+/* Wallet movements are independent from earned income and operating expenses.
+   Each transfer is one persisted event, expanded into two display-only legs. */
+function walletMovementRows(events){
+  return (events||[]).flatMap((e,i)=>['Cash','Bank'].filter(a=>Number.isSafeInteger(e.delta?.[a])&&e.delta[a]!==0).map(a=>({
+    date:e.date,kind:e.kind,idx:i,account:a,category:e.kind==='transfer'?'Internal transfer':e.kind==='contribution'?'Owner contribution':'Balance adjustment',
+    description:e.reason,amount:Math.abs(e.delta[a])/100,delta:e.delta[a],audit:e
+  })));
+}
+function walletNewMovement(mode,amountText,reason,balance,date,createdAt,id){
+  const raw=String(amountText).trim(), value=Number(raw), cents=Math.round(value*100);
+  if(!/^\d+(?:\.\d{1,2})?$/.test(raw)||!Number.isSafeInteger(cents)||cents<0||cents>100000000000)throw Error('Enter a valid amount (up to two decimal places).');
+  reason=String(reason).trim();if(!reason||reason.length>250)throw Error('Enter a reason (up to 250 characters).');
+  const before={Cash:Math.round(balance.cash*100),Bank:Math.round(balance.bank*100)};
+  const delta={Cash:0,Bank:0};let kind;
+  if(!Object.values(before).every(Number.isSafeInteger))throw Error('Existing balance is invalid.');
+  if(mode==='editCash'||mode==='editBank'){kind='adjustment';const a=mode==='editCash'?'Cash':'Bank';delta[a]=cents-before[a];}
+  else if(mode==='addCash'||mode==='addBank'){kind='contribution';if(!cents)throw Error('Enter a positive amount.');delta[mode==='addCash'?'Cash':'Bank']=cents;}
+  else if(mode==='cashToBank'||mode==='bankToCash'){kind='transfer';const from=mode==='cashToBank'?'Cash':'Bank',to=from==='Cash'?'Bank':'Cash';if(!cents||before[from]<cents)throw Error('Enter a positive amount not exceeding the source balance.');delta[from]=-cents;delta[to]=cents;}
+  else throw Error('Invalid operation.');
+  if(!delta.Cash&&!delta.Bank)throw Error('No balance change to record.');
+  const after={Cash:before.Cash+delta.Cash,Bank:before.Bank+delta.Bank};
+  if(!Object.values(after).every(Number.isSafeInteger))throw Error('Balance outside supported range.');
+  return {id,date,createdAt,kind,mode,reason,before,delta,after};
+}
 function walletSum(rows,kind){return rows.filter(x=>x.kind===kind).reduce((s,x)=>s+Math.round(Number(x.amount)*100),0)/100}
-function walletBalance(rows){return Math.round((walletSum(rows,'income')-walletSum(rows,'expense'))*100)/100}
+function walletBalance(rows){return (Math.round(walletSum(rows,'income')*100)-Math.round(walletSum(rows,'expense')*100)+rows.reduce((sum,x)=>sum+(x.audit&&Number.isSafeInteger(x.delta)?x.delta:0),0))/100}
 function walletDateLabel(day){if(!Number.isFinite(Date.parse(day+'T00:00:00Z')))return String(day);return new Intl.DateTimeFormat('en-IN',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(day+'T00:00:00Z'))}
 function walletMonthLabel(day){return new Intl.DateTimeFormat('en-IN',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(day+'T00:00:00Z'))}
 function walletShiftDate(day,n){const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
@@ -730,7 +755,7 @@ function walletPremium(day,a){
   $('walletReviewText').textContent=b.unassignedCount+' unassigned '+(b.unassignedCount===1?'entry':'entries')+' through this date · net '+money(b.unassigned)+'. All-entry closing balance: '+money(b.total)+'. Use Edit to assign Cash or Bank.';
   const month=a.filter(x=>x.date.slice(0,7)===day.slice(0,7)),inc=walletSum(month,'income'),out=walletSum(month,'expense');
   $('walletMonthLabel').textContent=walletMonthLabel(day)+' · all recorded dates';
-  $('walletMonthIn').textContent=money(inc);$('walletMonthOut').textContent=money(out);$('walletMonthTotal').textContent=money(walletBalance(month));
+  $('walletMonthIn').textContent=money(inc);$('walletMonthOut').textContent=money(out);$('walletMonthTotal').textContent=money(inc-out);
   const bars=$('walletBars');bars.replaceChildren();
   const next=new Date(day.slice(0,7)+'-01T00:00:00Z');next.setUTCMonth(next.getUTCMonth()+1);next.setUTCDate(0);const end=next.getUTCDate();
   const weeks=Array.from({length:Math.ceil(end/7)},(_,i)=>month.filter(x=>Math.floor((+x.date.slice(8)-1)/7)===i));
@@ -758,14 +783,14 @@ $('walletSearch').oninput=cashRender;
 function cashEntries(){return [...(db.dailyReceipts||[]).map((x,i)=>({...x,kind:'income',idx:i})),...(db.officeExpenses||[]).map((x,i)=>({...x,kind:'expense',idx:i}))].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(Number(x.amount)));}
 function cashRender(){
   const day=$('cashDay').value||today();$('cashDay').value=day;
-  const a=cashEntries(),prior=a.filter(x=>x.date<day),onDay=a.filter(x=>x.date===day),rows=walletHistoryRows(a,day);
+  const a=walletAllEntries(),prior=a.filter(x=>x.date<day),onDay=a.filter(x=>x.date===day),rows=walletHistoryRows(a,day);
   $('walletOpening').textContent=money(walletBalance(prior));$('walletIn').textContent=money(walletSum(onDay,'income'));$('walletOut').textContent=money(walletSum(onDay,'expense'));
   $('cashSummary').textContent=rows.length+' '+(rows.length===1?'transaction':'transactions')+' · Receipts '+money(walletSum(rows,'income'))+' · Expenses '+money(walletSum(rows,'expense'))+' · Net '+money(walletBalance(rows));
   walletPremium(day,a);const body=$('cashRows');body.replaceChildren();
   if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.textContent='No transactions match these filters.';td.className='muted';tr.append(td);body.append(tr)}
-  for(const x of rows){const tr=document.createElement('tr'),desc=document.createElement('td'),title=document.createElement('span'),sub=document.createElement('span');title.className='wallet-tx-title';sub.className='wallet-tx-sub';title.textContent=x.description||x.category||'Transaction';sub.textContent=walletDateLabel(x.date)+' · '+(x.account||'Unassigned')+' · '+(x.category||'Other');desc.append(title,sub);tr.append(desc);
+  for(const x of rows){const tr=document.createElement('tr'),desc=document.createElement('td'),title=document.createElement('span'),sub=document.createElement('span');title.className='wallet-tx-title';sub.className='wallet-tx-sub';title.textContent=x.description||x.category||'Transaction';sub.textContent=walletDateLabel(x.date)+' · '+(x.account||'Unassigned')+' · '+(x.category||'Other')+(x.audit?' · '+(x.delta>0?'+':'−')+money(Math.abs(x.delta)/100)+' · '+money(x.audit.before[x.account]/100)+' → '+money(x.audit.after[x.account]/100)+' · Recorded '+new Date(x.audit.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' · Ref '+x.audit.id:'');desc.append(title,sub);tr.append(desc);
     for(const [kind,cl] of [['income','wallet-receipt'],['expense','wallet-expense']]){const td=document.createElement('td');td.className=cl;td.textContent=x.kind===kind?money(x.amount):'—';tr.append(td)}
-    const td=document.createElement('td'),actions=document.createElement('div'),edit=document.createElement('button'),del=document.createElement('button');actions.className='wallet-entry-actions';edit.type=del.type='button';edit.className='btn gold';edit.textContent='Edit';edit.onclick=()=>cashEditOpen(x,edit);del.className='btn light';del.textContent='Delete';del.onclick=async()=>{if(!writable||failed)return window.AOPDialog.alert('Cloud save unavailable. Download Backup before reloading.');const entries=x.kind==='income'?db.dailyReceipts:db.officeExpenses,entry=entries?.[x.idx];if(entry?.staffPayment){window.AOPDialog.alert('Manage staff payments in Staff Management → Payroll.');return;}if(!entry||!await window.AOPDialog.confirm(aopUiText('Delete this ledger entry?')))return;const index=entries.indexOf(entry);if(index<0||failed)return;entries.splice(index,1);save();cashRender()};if(x.staffPayment){const manage=document.createElement('button');manage.type='button';manage.className='btn light';manage.textContent='Staff Payroll';manage.onclick=()=>showTab('staffManagement');actions.append(manage)}else actions.append(edit,del);td.append(actions);tr.append(td);body.append(tr)
+    const td=document.createElement('td'),actions=document.createElement('div'),edit=document.createElement('button'),del=document.createElement('button');actions.className='wallet-entry-actions';edit.type=del.type='button';edit.className='btn gold';edit.textContent='Edit';edit.onclick=()=>cashEditOpen(x,edit);del.className='btn light';del.textContent='Delete';del.onclick=async()=>{if(!writable||failed)return window.AOPDialog.alert('Cloud save unavailable. Download Backup before reloading.');const entries=x.kind==='income'?db.dailyReceipts:db.officeExpenses,entry=entries?.[x.idx];if(entry?.staffPayment){window.AOPDialog.alert('Manage staff payments in Staff Management → Payroll.');return;}if(!entry||!await window.AOPDialog.confirm(aopUiText('Delete this ledger entry?')))return;const index=entries.indexOf(entry);if(index<0||failed)return;entries.splice(index,1);save();cashRender()};if(x.audit){const fixed=document.createElement('small');fixed.textContent='Recorded · use balance adjustment to correct';actions.append(fixed)}else if(x.staffPayment){const manage=document.createElement('button');manage.type='button';manage.className='btn light';manage.textContent='Staff Payroll';manage.onclick=()=>showTab('staffManagement');actions.append(manage)}else actions.append(edit,del);td.append(actions);tr.append(td);body.append(tr)
   }
 }
 let cashEditTarget=null,cashEditBusy=false;
@@ -778,10 +803,40 @@ $('cashEditOverlay').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preve
 $('cashEditForm').onsubmit=async e=>{e.preventDefault();if(!cashEditTarget||cashEditBusy)return;cashEditMessage('');if(failed)return cashEditMessage('Cloud save unavailable. Download Backup before reloading.');const date=$('cashEditDate').value,description=$('cashEditDesc').value.trim(),amount=Math.round(Number($('cashEditAmount').value)*100)/100;if(!date||!description||!Number.isFinite(amount)||amount<=0)return cashEditMessage('Enter date, description and a positive amount / योग्य माहिती भरा.');const {key,entry}=cashEditTarget,idx=db[key]?.indexOf(entry)??-1;if(idx<0)return cashEditMessage('This entry no longer exists. Cancel and refresh the ledger.');const dest=$('cashEditType').value==='income'?'dailyReceipts':'officeExpenses',updated={...entry,date,description,amount,account:$('cashEditAccount').value,category:$('cashEditCategory').value};cashEditBusy=true;$('cashEditSave').disabled=$('cashEditCancel').disabled=true;if(key===dest)db[key][idx]=updated;else{db[key].splice(idx,1);(db[dest]??=[]).push(updated)}save();await queue;cashEditBusy=false;$('cashEditCancel').disabled=false;$('cashDay').value=date;cashRender();if(failed){cashEditMessage('Cloud save failed. Your changes are only in this session. Download Backup before reloading.');return}$('cashEditSave').disabled=false;cashEditClose();$('cashSummary').textContent+=' | Entry updated / नोंद सुधारली.'};
 $('cashDay').onchange=cashRender;
 $('cashAdd').onclick=async()=>{if(!writable||failed)return window.AOPDialog.alert('Cloud save unavailable. Download Backup before reloading.');const amount=Math.round(Number($('cashAmount').value)*100)/100,description=$('cashDesc').value.trim(),date=$('cashDay').value;if(!date||!description||!Number.isFinite(amount)||amount<=0)return window.AOPDialog.alert('Enter date, description and positive amount');const k=$('cashType').value==='income'?'dailyReceipts':'officeExpenses',button=$('cashAdd');button.disabled=true;(db[k]??=[]).push({date,description,category:$('cashCategory').value,account:$('cashAccount').value,amount});save();await queue;button.disabled=false;$('cashAmount').value='';$('cashDesc').value='';$('walletPeriod').value='day';$('walletTypeFilter').value=$('walletAccountFilter').value='all';$('walletSearch').value='';cashRender();if(!failed)$('cashSummary').textContent+=' · Entry saved / नोंद जतन झाली.'};
-function walletCsv(rows,name){const q=v=>'"'+String(v??'').replace(/^[\t\r\n ]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"';const data=[['Date','Type','Payment mode','Available funds account','Category','Description','Amount (INR)'],...rows.map(x=>[x.date,x.kind,x.account||'Unassigned',walletAccount(x.account),x.category,x.description,x.amount])];proDownload(name,'\uFEFF'+data.map(x=>x.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
-$('cashExport').onclick=()=>{const day=$('cashDay').value||today();walletCsv(walletHistoryRows(cashEntries(),day),'wallet-'+$('walletPeriod').value+'-'+day+'.csv')};
-$('walletExportMonth').onclick=()=>{const day=$('cashDay').value||today();walletCsv(walletFiltered(cashEntries(),day,'month','all','all',''),'wallet-month-'+day.slice(0,7)+'.csv')};
+function walletAllEntries(){return [...cashEntries(),...walletMovementRows(db.walletMovements)]}
+function walletCsv(rows,name){const q=v=>'"'+String(v??'').replace(/^[\t\r\n ]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"';const data=[['Date','Type','Payment mode','Available funds account','Category','Description','Amount (INR)','Signed adjustment (INR)','Before (INR)','After (INR)','Recorded at','Reference'],...rows.map(x=>[x.date,x.kind,x.account||'Unassigned',walletAccount(x.account),x.category,x.description,x.amount,x.audit?x.delta/100:'',x.audit?x.audit.before[x.account]/100:'',x.audit?x.audit.after[x.account]/100:'',x.audit?.createdAt||'',x.audit?.id||''])];proDownload(name,'\uFEFF'+data.map(x=>x.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+$('cashExport').onclick=()=>{const day=$('cashDay').value||today();walletCsv(walletHistoryRows(walletAllEntries(),day),'wallet-'+$('walletPeriod').value+'-'+day+'.csv')};
+$('walletExportMonth').onclick=()=>{const day=$('cashDay').value||today();walletCsv(walletFiltered(walletAllEntries(),day,'month','all','all',''),'wallet-month-'+day.slice(0,7)+'.csv')};
 
+
+function walletSetupMovements(){
+ const quick=$('walletAddIncome')?.parentElement;if(!quick)return;
+ const modes=[['editCash','Edit Cash / रोख दुरुस्ती'],['editBank','Edit Bank / बँक दुरुस्ती'],['cashToBank','Cash → Bank / रोख ते बँक'],['bankToCash','Bank → Cash / बँक ते रोख'],['addCash','Add Own Funds · Cash / स्वतःचे रोख'],['addBank','Add Own Funds · Bank / स्वतःचे बँक निधी']];
+ const controls=document.createElement('div');controls.className='wallet-quick';controls.setAttribute('aria-label','Balance adjustments and fund transfers');
+ const form=document.createElement('form');form.className='panel';form.hidden=true;form.style.margin='12px 0';form.setAttribute('aria-label','Wallet balance change');
+ const heading=document.createElement('h3'),detail=document.createElement('p'),grid=document.createElement('div');grid.className='grid';detail.className='muted';
+ function field(label,input){const wrap=document.createElement('label');wrap.className='field';wrap.textContent=label;wrap.append(input);grid.append(wrap);return wrap;}
+ const amount=document.createElement('input');amount.type='number';amount.inputMode='decimal';amount.min='0';amount.step='0.01';amount.required=true;const amountLabel=field('Amount ₹',amount);
+ const reason=document.createElement('input');reason.type='text';reason.required=true;reason.maxLength=250;field('Reason / कारण',reason);
+ const status=document.createElement('p');status.setAttribute('role','status');status.className='muted';
+ const buttons=document.createElement('div');buttons.className='wallet-quick';
+ const submit=document.createElement('button');submit.type='submit';submit.className='btn gold';submit.textContent='Save / जतन करा';
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='btn light';cancel.textContent='Cancel / रद्द';buttons.append(submit,cancel);form.append(heading,detail,grid,status,buttons);
+ let mode='',busy=false,opener=null;
+ for(const [key,label] of modes){const b=document.createElement('button');b.type='button';b.className='btn light';b.textContent=label;b.disabled=!writable;b.onclick=()=>{if(busy||failed||!writable)return;mode=key;opener=b;$('cashDay').value=today();cashRender();const bal=walletBalances(walletAllEntries(),today());heading.textContent=label;detail.textContent='Today · Cash '+money(bal.cash)+' · Bank '+money(bal.bank)+' · Excluded from operating income and expenses.';amountLabel.firstChild.textContent=key.startsWith('edit')?'New balance ₹ / नवीन शिल्लक':'Amount ₹ / रक्कम';amount.value=key==='editCash'?bal.cash:key==='editBank'?bal.bank:'';reason.value='';status.textContent='';form.hidden=false;amount.focus();form.scrollIntoView({block:'nearest'});};controls.append(b)}
+ cancel.onclick=()=>{if(!busy){form.hidden=true;opener?.focus()}};
+ form.onsubmit=async e=>{e.preventDefault();if(busy||failed||!writable)return;try{const day=today(),event=walletNewMovement(mode,amount.value,reason.value,walletBalances(walletAllEntries(),day),day,new Date().toISOString(),crypto.randomUUID());if(!await window.AOPDialog.confirm('Save this balance change? Cash '+money(event.before.Cash/100)+' → '+money(event.after.Cash/100)+'; Bank '+money(event.before.Bank/100)+' → '+money(event.after.Bank/100)))return;
+ if(busy||failed||!writable)return;
+ // Recalculate after confirmation to prevent a stale preview being saved.
+ const current=walletBalances(walletAllEntries(),day);if(Math.round(current.cash*100)!==event.before.Cash||Math.round(current.bank*100)!==event.before.Bank)throw Error('Balance changed. Review and try again.');
+ busy=true;submit.disabled=cancel.disabled=true;(db.walletMovements??=[]).push(event);save();await queue;
+ if(failed){status.textContent='Cloud save failed. Change is not confirmed; export backup before reloading.';return}
+ form.hidden=true;$('cashDay').value=day;$('walletPeriod').value='day';$('walletAccountFilter').value=$('walletTypeFilter').value='all';$('walletSearch').value='';walletView('History');cashRender();$('cashSummary').textContent+=' · Balance change saved / नोंद जतन झाली.';opener?.focus();
+ }catch(error){status.textContent=error.message||'Unable to save balance change.'}finally{busy=false;submit.disabled=cancel.disabled=false}};
+ quick.after(controls,form);
+ for(const [value,label] of [['adjustment','Balance adjustments'],['transfer','Internal transfers'],['contribution','Owner contributions']]){const option=document.createElement('option');option.value=value;option.textContent=label;$('walletTypeFilter').append(option)}
+}
+walletSetupMovements();
 walletRender=cashRender;
 })()}else{(()=>{
 function walletPremium(day,a,sum){let upto=a.filter(x=>x.date<=day);for(let [name,id] of [['Cash','walletCash'],['Bank','walletBank'],['UPI','walletUpi'],['Unclassified','walletUnknown']]){let rows=upto.filter(x=>(['Cash','Bank','UPI'].includes(x.account)?x.account:'Unclassified')===name);$(id).textContent=money(sum(rows,'income')-sum(rows,'expense'))}let month=a.filter(x=>x.date.slice(0,7)===day.slice(0,7)),inc=sum(month,'income'),out=sum(month,'expense');$('walletMonthTotal').textContent='Income: '+money(inc)+' | Expenses: '+money(out)+' | Net: '+money(inc-out);let bars=$('walletBars');bars.replaceChildren();let weeks=Array.from({length:5},(_,i)=>month.filter(x=>Math.floor((Number(x.date.slice(8))-1)/7)===i));let max=Math.max(1,...weeks.flatMap(x=>[sum(x,'income'),sum(x,'expense')]));weeks.forEach((x,i)=>{let row=document.createElement('div');row.style.margin='10px 0';let label=document.createElement('small');label.textContent='Days '+(i*7+1)+'–'+Math.min(i*7+7,31)+' · '+money(sum(x,'income'))+' / '+money(sum(x,'expense'));row.append(label);for(let [k,color] of [['income','#259568'],['expense','#c46a58']]){let bar=document.createElement('div');bar.style.cssText='height:9px;border-radius:5px;margin:4px 0;background:'+color+';width:'+Math.max(0,sum(x,k)/max*100)+'%';row.append(bar)}bars.append(row)});let map=new Map();for(let x of db.invoices){let key=String(x.client||'Unknown'),v=map.get(key)||{total:0,received:0,due:0};v.total+=Number(x.total||0);v.received+=Number(x.received||0);v.due+=Number(x.due||0);map.set(key,v)}let p=$('walletPartyRows');p.replaceChildren();for(let [name,v] of map){let row=document.createElement('p');row.textContent=name+' | Billed '+money(v.total)+' | Received '+money(v.received)+' | Due '+money(v.due);p.append(row)}}
@@ -842,7 +897,8 @@ function updateBranding(){
  for(const key of ['photo','stamp','signature']){let el=$('show_'+key);el.hidden=!validBrand(st[key]);if(!el.hidden)el.src=st[key];else el.removeAttribute('src')}
 }
 function normalizedBackup(d){if(!d||typeof d!=='object'||!Array.isArray(d.invoices)||!Array.isArray(d.clients))throw Error('Invalid backup');
- d.settings=d.settings&&typeof d.settings==='object'&&!Array.isArray(d.settings)?d.settings:{};for(const k of ['clients','ecourtCases','dailyReceipts','officeExpenses','officeRegister','officeDocuments']){if(d[k]===undefined)d[k]=[];if(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('Invalid backup');}
+ d.settings=d.settings&&typeof d.settings==='object'&&!Array.isArray(d.settings)?d.settings:{};for(const k of ['clients','ecourtCases','dailyReceipts','officeExpenses','officeRegister','officeDocuments','walletMovements']){if(d[k]===undefined)d[k]=[];if(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('Invalid backup');}
+ for(const e of d.walletMovements){if(!['adjustment','contribution','transfer'].includes(e.kind)||typeof e.id!=='string'||typeof e.reason!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!Number.isFinite(Date.parse(e.createdAt))||!['Cash','Bank'].every(a=>Number.isSafeInteger(e.before?.[a])&&Number.isSafeInteger(e.delta?.[a])&&Number.isSafeInteger(e.after?.[a])&&e.before[a]+e.delta[a]===e.after[a])||(e.kind==='transfer'&&e.delta.Cash+e.delta.Bank!==0))throw Error('Invalid wallet history in backup');}
  for(const x of d.invoices){if(!x||typeof x!=='object'||!Array.isArray(x.items))throw Error('Invalid invoice');x.id=typeof x.id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x.id)?x.id:crypto.randomUUID();for(const it of x.items){it.qty=Number(it.qty)||0;it.rate=Number(it.rate)||0;it.amount=Number(it.amount)||0;}for(const key of ['subtotal','discount','total','received','due'])x[key]=Number(x[key])||0;}
  for(const k of ['photo','stamp','signature'])if(!validBrand(d.settings[k]))delete d.settings[k];return d
 }
