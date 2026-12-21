@@ -37,7 +37,9 @@ const templates={
 let ctx,active="",busy=false,search="",selectedPrep="",editor=null;
 const $=id=>document.getElementById(id);
 const E=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el};
-const B=(label,action,kind="light")=>{const b=E("button","btn "+kind,label);b.type="button";b.onclick=action;return b};
+const L=(tag,cls,text)=>{const el=E(tag,cls,text);if(typeof text==="string"){el.dataset.aopUi=text;window.AOPL10n?.mark(el,text)}return el};
+const T=text=>window.AOPL10n?.text(text)||text;
+const B=(label,action,kind="light",raw=false)=>{const b=(raw?E:L)("button","btn "+kind,label);b.type="button";b.onclick=action;return b};
 const safeString=(v,max=6000)=>typeof v==="string"?v.slice(0,max):"";
 const validDay=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&s.slice(0,4)>="1900"&&Number.isFinite(Date.parse(s+"T00:00:00Z"))&&new Date(s+"T00:00:00Z").toISOString().slice(0,10)===s;
 const dayDiff=(a,b)=>validDay(a)&&validDay(b)?Math.round((Date.parse(a+"T00:00:00Z")-Date.parse(b+"T00:00:00Z"))/86400000):null;
@@ -45,7 +47,7 @@ function dateLabel(s){return validDay(s)?new Intl.DateTimeFormat("en-IN",{day:"n
 const uid=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
 function root(){const d=ctx.getData().legalWorkspaceV1;if(d===undefined)return {};if(!d||typeof d!=="object"||Array.isArray(d))throw Error("Legal Workspace data is invalid. Export a backup and contact support before changing it.");return d}
 function rows(key){const v=root()[key];if(v===undefined)return [];if(!Array.isArray(v)||v.some(x=>!x||typeof x!=="object"||Array.isArray(x)||typeof x.id!=="string"))throw Error("Saved "+key+" records are invalid. Export a backup before editing.");return v}
-function message(s,err=false){const target=$("legalStatus");if(target){target.textContent=s;target.classList.toggle("legal-error",err)}}
+function message(s,err=false){const target=$("legalStatus");if(target){target.textContent=T(s);target.classList.toggle("legal-error",err)}}
 async function update(key,fn){
  if(!ctx.canWrite||!ctx.canSave()){message("Read-only or cloud save unavailable. Export Backup before reloading.",true);return false}
  if(busy)return false;busy=true;
@@ -57,8 +59,8 @@ function download(name,body,type="text/plain;charset=utf-8"){const u=URL.createO
 function csvEncode(x){return '"'+String(x??"").replace(/^[\s]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"'}
 function exportRecords(key,config){const data=[config.fields.map(x=>x.label),...rows(key).map(r=>config.fields.map(x=>r[x.key]??""))];download("legal-"+key+".csv","\uFEFF"+data.map(r=>r.map(csvEncode).join(",")).join("\r\n"),"text/csv;charset=utf-8")}
 function createField(spec,value,formId){
- const wrap=E("div","legal-field"),label=E("label","",spec.label),el=E(spec.type==="textarea"?"textarea":spec.type==="select"?"select":"input");el.id=formId+"-"+spec.key;label.htmlFor=el.id;
- if(spec.type==="select"){for(const v of spec.options){const o=E("option","",v);o.value=v;el.append(o)}}else if(spec.type!=="textarea"){el.type=spec.type==="case"?"text":spec.type}
+ const wrap=E("div","legal-field"),label=L("label","",spec.label),el=E(spec.type==="textarea"?"textarea":spec.type==="select"?"select":"input");el.id=formId+"-"+spec.key;label.htmlFor=el.id;
+ if(spec.type==="select"){for(const v of spec.options){const o=L("option","",v);o.value=v;el.append(o)}}else if(spec.type!=="textarea"){el.type=spec.type==="case"?"text":spec.type}
  if(spec.type==="textarea"){el.rows=spec.key==="body"?12:4;wrap.classList.add("legal-field-wide")}
  if(spec.type==="text"||spec.type==="case"||spec.type==="textarea")el.maxLength=spec.max||240;
  if(spec.required)el.required=true;
@@ -88,26 +90,26 @@ function bindCasePicker(input,container,value){
  input.legalReference=()=>{const q=input.value.trim();if(picked&&q===pickedLabel)return picked;const existing=caseForRef(q);return existing?String(existing.cino):q.slice(0,240)};
  container.append(hint,list);return input;
 }
-function heading(name,desc){const head=E("div","legal-view-head");head.append(E("h2","",name),E("p","legal-muted",desc));return head}
-function appendEmpty(host,txt){host.append(E("div","legal-empty",txt))}
+function heading(name,desc){const head=E("div","legal-view-head");head.append(L("h2","",name),L("p","legal-muted",desc));return head}
+function appendEmpty(host,txt){host.append(L("div","legal-empty",txt))}
 function editForm(host,key,config,record=null){
- if(!ctx.canWrite)return;const form=E("form","legal-editor"),titleEl=E("h3","",record?"Edit "+config.label:"New "+config.label);form.append(titleEl);
+ if(!ctx.canWrite)return;const form=E("form","legal-editor"),titleEl=L("h3","",record?"Edit "+config.label:"New "+config.label);form.append(titleEl);
  const fields=E("div","legal-form-grid"),inputs={};for(const spec of config.fields){const def=record?.[spec.key]??(spec.key==="date"&&["diary","planner","appointment"].includes(key)?ctx.today():""),field=createField(spec,def,"legalEdit");fields.append(field.wrap);inputs[spec.key]=field.el}form.append(fields);
  if(key==="draft"){const b=B("Use selected outline",()=>{if(inputs.body.value.trim()&&!confirm("Replace the current draft text with the selected outline?"))return;inputs.body.value=templates[inputs.kind.value]||templates.Other});form.append(b)}
- const buttons=E("div","legal-actions"),submit=E("button","btn gold","Save "+config.label);submit.type="submit";buttons.append(submit,B("Cancel",()=>{form.remove();editor=null}));form.append(buttons);editor=form;
+ const buttons=E("div","legal-actions"),submit=L("button","btn gold","Save "+config.label);submit.type="submit";buttons.append(submit,B("Cancel",()=>{form.remove();editor=null}));form.append(buttons);editor=form;
  form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity()||busy)return;const next={id:record?.id||uid(),updatedAt:new Date().toISOString()};for(const spec of config.fields){const input=inputs[spec.key],v=spec.type==="case"&&input.legalReference?input.legalReference():input.value.trim();if(spec.required&&!v){message("Complete "+spec.label,true);return}next[spec.key]=v.slice(0,spec.max||6000)}
  submit.disabled=true;const ok=await update(key,list=>record?list.map(x=>x.id===record.id?next:x):[next,...list]);submit.disabled=false;if(ok){form.remove();editor=null;renderView()}};
  host.prepend(form);form.scrollIntoView({block:"nearest",behavior:"smooth"});inputs[config.fields[0].key].focus();
 }
 function recordCard(key,config,record){
  const card=E("article","legal-record"),top=E("div","legal-record-top");top.append(E("strong","",record.title||"Untitled"));
- if(record.status)top.append(E("span","legal-tag",record.status));card.append(top);
+ if(record.status)top.append(L("span","legal-tag",record.status));card.append(top);
  if(key==="limitation"&&record.status==="Pending"){const d=dayDiff(record.date,ctx.today());if(d!==null)card.append(E("div","legal-deadline"+(d<=0?" is-urgent":""),d===0?"Due today":d<0?Math.abs(d)+" calendar day(s) past the recorded deadline":d+" calendar day(s) remaining"))}
  const details=E("div","legal-record-grid");
- for(const spec of config.fields){if(["title","status"].includes(spec.key)||!record[spec.key])continue;const item=E("div");item.append(E("small","",spec.label),E("span","",spec.type==="date"?dateLabel(record[spec.key]):spec.type==="case"?referenceDisplay(record[spec.key]).slice(0,430):String(record[spec.key]).slice(0,spec.type==="textarea"?180:300)+(spec.type==="textarea"&&String(record[spec.key]).length>180?"…":"")));details.append(item)}
+ for(const spec of config.fields){if(["title","status"].includes(spec.key)||!record[spec.key])continue;const item=E("div");item.append(L("small","",spec.label),E("span","",spec.type==="date"?dateLabel(record[spec.key]):spec.type==="case"?referenceDisplay(record[spec.key]).slice(0,430):String(record[spec.key]).slice(0,spec.type==="textarea"?180:300)+(spec.type==="textarea"&&String(record[spec.key]).length>180?"…":"")));details.append(item)}
  card.append(details);const actions=E("div","legal-actions");
  if(key==="draft")actions.append(B("Download draft",()=>download("legal-draft-"+record.id+".txt",record.body||"")));
- if(ctx.canWrite){actions.append(B("Edit",()=>{editor?.remove();editForm($("legalEditorHost"),key,config,record)}));if(config.complete&&record.status!==config.complete)actions.append(B(config.complete==="Filed"?"Mark filed":config.complete==="Collected"?"Mark collected":config.complete==="Closed"?"Mark closed":"Mark completed",async()=>{if(await update(key,list=>list.map(x=>x.id===record.id?{...x,status:config.complete,updatedAt:new Date().toISOString()}:x)))renderView()}));actions.append(B("Delete",async()=>{if(confirm("Delete this "+config.label.toLowerCase()+"?")&&await update(key,list=>list.filter(x=>x.id!==record.id)))renderView()},"danger"));}
+ if(ctx.canWrite){actions.append(B("Edit",()=>{editor?.remove();editForm($("legalEditorHost"),key,config,record)}));if(config.complete&&record.status!==config.complete)actions.append(B(config.complete==="Filed"?"Mark filed":config.complete==="Collected"?"Mark collected":config.complete==="Closed"?"Mark closed":"Mark completed",async()=>{if(await update(key,list=>list.map(x=>x.id===record.id?{...x,status:config.complete,updatedAt:new Date().toISOString()}:x)))renderView()}));actions.append(B("Delete",async()=>{if(confirm("Delete this "+config.label.toLowerCase()+"?\n"+T("Delete this record?"))&&await update(key,list=>list.filter(x=>x.id!==record.id)))renderView()},"danger"));}
  if(actions.children.length)card.append(actions);return card;
 }
 function genericView(host,key){
@@ -124,7 +126,7 @@ function prepView(host){
  const controls=E("div","legal-toolbar"),picker=E("div","case-picker"),input=E("input");input.setAttribute("aria-label","Party name / case reference");picker.append(input);bindCasePicker(input,picker,selectedPrep);
  const set=()=>{selectedPrep=input.legalReference();if(selectedPrep)renderView();else message("Choose a case or enter a case reference.",true)};
  controls.append(picker,B("Open checklist",set,"gold"));const pickerKey=input.onkeydown;input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();set()}else pickerKey?.(e)};host.append(controls);
- const saved=rows("preparation");if(saved.length){const list=E("div","legal-actions");for(const r of saved.slice(0,25))list.append(B(referenceDisplay(r.caseRef)||"Checklist",()=>{selectedPrep=r.caseRef;renderView()}));host.append(list)}
+ const saved=rows("preparation");if(saved.length){const list=E("div","legal-actions");for(const r of saved.slice(0,25))list.append(B(referenceDisplay(r.caseRef)||"Checklist",()=>{selectedPrep=r.caseRef;renderView()},"light",true));host.append(list)}
  if(!selectedPrep){appendEmpty(host,"Select or enter a case first.");return}
  const record=saved.find(x=>x.caseRef===selectedPrep);if(!record){appendEmpty(host,"No checklist has been started for this case.");if(ctx.canWrite)host.append(B("Start checklist",async()=>{if(await update("preparation",list=>list.some(x=>x.caseRef===selectedPrep)?list:[{id:uid(),caseRef:selectedPrep,tasks:standardTasks.map(label=>({id:uid(),label,done:false}))},...list]))renderView()},"gold"));return}
  const tasks=Array.isArray(record.tasks)?record.tasks.filter(t=>t&&typeof t.id==="string"&&typeof t.label==="string"):[],count=tasks.filter(t=>t.done===true).length,pct=tasks.length?Math.round(count/tasks.length*100):0;
@@ -142,11 +144,11 @@ const arithmetic={
 };
 function calcView(host){
  host.append(heading("Legal Calculators","Arithmetic helpers only. These do not determine legal limitation, statutory court fees, stamp duty, interest entitlement or land records. Verify the applicable rules independently."));
- const options=[["interest","Simple interest"],["fee","Court fee estimate (your rate)"],["stamp","Stamp duty estimate (your rate)"],["area","Area conversion"],["days","Calendar date addition"]],select=E("select");select.setAttribute("aria-label","Calculator type");for(const [v,n] of options){const o=E("option","",n);o.value=v;select.append(o)}host.append(select);const target=E("div","legal-calc");host.append(target);
+ const options=[["interest","Simple interest"],["fee","Court fee estimate (your rate)"],["stamp","Stamp duty estimate (your rate)"],["area","Area conversion"],["days","Calendar date addition"]],select=E("select");select.setAttribute("aria-label","Calculator type");for(const [v,n] of options){const o=L("option","",n);o.value=v;select.append(o)}host.append(select);const target=E("div","legal-calc");host.append(target);
  function draw(){target.replaceChildren();const key=select.value,form=E("form","legal-editor"),grid=E("div","legal-form-grid"),v={},specs=key==="interest"?[["principal","Principal amount ₹","number"],["rate","Annual rate %","number"],["years","Years","number"]]:key==="fee"||key==="stamp"?[["principal","Assessable amount ₹","number"],["rate","Rate % (enter verified rate)","number"]]:key==="area"?[["amount","Area","number"],["from","From unit","unit"],["to","To unit","unit"]]:[["date","Base date","date"],["days","Calendar days to add","number"]];
  const units=[["1","Square feet"],["10.7639104167","Square metres"],["43560","Acre"],["107639.104167","Hectare"],["1089","Guntha (40 per acre convention)"]];
- for(const [id,label,type] of specs){const field=E("div","legal-field"),l=E("label","",label),el=E(type==="unit"?"select":"input");el.id="legalCalc-"+id;l.htmlFor=el.id;el.required=true;if(type==="unit"){for(const [factor,n] of units){const o=E("option","",n);o.value=factor;el.append(o)}if(id==="to")el.value="10.7639104167"}else{el.type=type;if(type==="number"){el.step=id==="days"?"1":"any";if(id!=="days")el.min="0";el.max=id==="days"?"36500":"1000000000000"}if(id==="date")el.value=ctx.today()}field.append(l,el);grid.append(field);v[id]=el}
- const go=E("button","btn gold","Calculate");go.type="submit";const out=E("div","legal-result");out.setAttribute("role","status");form.append(grid,go,out);form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;try{const n=id=>Number(v[id].value),rupee=x=>"₹"+x.toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2});let ans="",num;
+ for(const [id,label,type] of specs){const field=E("div","legal-field"),l=L("label","",label),el=E(type==="unit"?"select":"input");el.id="legalCalc-"+id;l.htmlFor=el.id;el.required=true;if(type==="unit"){for(const [factor,n] of units){const o=L("option","",n);o.value=factor;el.append(o)}if(id==="to")el.value="10.7639104167"}else{el.type=type;if(type==="number"){el.step=id==="days"?"1":"any";if(id!=="days")el.min="0";el.max=id==="days"?"36500":"1000000000000"}if(id==="date")el.value=ctx.today()}field.append(l,el);grid.append(field);v[id]=el}
+ const go=L("button","btn gold","Calculate");go.type="submit";const out=E("div","legal-result");out.setAttribute("role","status");form.append(grid,go,out);form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;try{const n=id=>Number(v[id].value),rupee=x=>"₹"+x.toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2});let ans="",num;
  if(key==="interest"){num=arithmetic.interest(n("principal"),n("rate"),n("years"));ans="Simple interest: "+rupee(num)+" · Principal + interest: "+rupee(n("principal")+num)}
  else if(key==="fee"||key==="stamp"){num=arithmetic.percent(n("principal"),n("rate"));ans="Arithmetic estimate at your entered rate: "+rupee(num)}
  else if(key==="area"){num=arithmetic.area(n("amount"),n("from"),n("to"));ans="Converted area: "+num.toLocaleString("en-IN",{maximumFractionDigits:6})+" "+v.to.options[v.to.selectedIndex].textContent}
@@ -155,16 +157,16 @@ function calcView(host){
  select.onchange=draw;draw();
 }
 function renderView(){
- if(!ctx)return;const host=$("legalToolContent"),catalog=$("legalCatalog");if(!host||!catalog)return;editor=null;const direct=!!$("homeLegalGrid");catalog.hidden=direct||!!active;host.hidden=!active;host.replaceChildren();if($("legalBack"))$("legalBack").hidden=direct||!active;const current=modules.find(x=>x.id===active);$("legalSelected").textContent=current?current.name:"All tools";
+ if(!ctx)return;const host=$("legalToolContent"),catalog=$("legalCatalog");if(!host||!catalog)return;editor=null;const direct=!!$("homeLegalGrid");catalog.hidden=direct||!!active;host.hidden=!active;host.replaceChildren();if($("legalBack"))$("legalBack").hidden=direct||!active;const current=modules.find(x=>x.id===active);const toolLabel=current?current.name:"All tools";$("legalSelected").textContent=toolLabel;$("legalSelected").dataset.aopUi=toolLabel;window.AOPL10n?.mark($("legalSelected"),toolLabel);
  try{if(!active){if(!direct)renderCatalog();return}if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
  catch(e){host.append(E("div","legal-empty",e.message||"Unable to load this tool."));message("Please export a backup before changing invalid data.",true)}
 }
 function hasTool(id){return modules.some(x=>x.id===id)}
-function dismissEditor(){if(busy)return true;if(!editor)return false;if(confirm("Close this form without saving? / न जतन करता बंद करायचे?")){editor.remove();editor=null}return true}
-function canLeave(){if(busy){message("Saving… please wait.");return false}if(editor&&!confirm("Leave this form without saving? / न जतन करता मागे जायचे?"))return false;return true}
+function dismissEditor(){if(busy)return true;if(!editor)return false;if(confirm(T("Close this form without saving?"))){editor.remove();editor=null}return true}
+function canLeave(){if(busy){message("Saving… please wait.");return false}if(editor&&!confirm(T("Leave without saving?")))return false;return true}
 function choose(id){if(!hasTool(id))id="";if(ctx.navigateTool){ctx.navigateTool(id);return}if(canLeave())setTool(id)}
 function setTool(id){active=hasTool(id)?id:"";search="";message("");renderView()}
-function renderCatalog(){const catalog=$("legalCatalog");catalog.replaceChildren();for(const [label,group] of [["Smart legal gadgets",modules.slice(0,5)],["Professional tools",modules.slice(5)]]){catalog.append(E("h3","",label));const grid=E("div","legal-catalog-grid");for(const m of group){const b=E("button","legal-tile");b.type="button";b.onclick=()=>choose(m.id);const label=E("div");label.append(E("strong","",m.name),E("span","",m.mr),E("small","",m.desc));b.append(label,E("span","legal-arrow","›"));grid.append(b)}catalog.append(grid)}}
+function renderCatalog(){const catalog=$("legalCatalog");catalog.replaceChildren();for(const [label,group] of [["Smart legal gadgets",modules.slice(0,5)],["Professional tools",modules.slice(5)]]){catalog.append(L("h3","",label));const grid=E("div","legal-catalog-grid");for(const m of group){const b=E("button","legal-tile");b.type="button";b.onclick=()=>choose(m.id);const label=E("div");label.append(L("strong","",m.name),L("small","",m.desc));b.append(label,E("span","legal-arrow","›"));grid.append(b)}catalog.append(grid)}}
 function start(options){
  if(ctx||!$("legalWorkspace"))return;ctx=options;
  if($("legalBack"))$("legalBack").onclick=()=>{if(!dismissEditor()){if(ctx.goBack)ctx.goBack();else choose("")}};
