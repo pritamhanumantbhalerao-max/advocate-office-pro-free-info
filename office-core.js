@@ -132,8 +132,19 @@ function homeRecentInvoices(){
   row.append(info,side);host.append(row)
  }
 }
+
+function syncHomeProfile(){
+ const name=$('dashOfficeName');if(!name)return;const st=db.settings||{};
+ const officeName=String(st.name||'').trim();name.textContent=officeName||'Advocate Office PRO';
+ const cleaned=officeName.replace(/^(adv\.?|advocate)\s+/i,'').trim();const initials=cleaned.split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase()||'AP';$('dashProfileInitials').textContent=initials;
+ const contact=String(st.contact||'').trim().replace(/[^\s,;|]+@[^\s,;|]+/g,'');const phone=contact.match(/\+?\d[\d ().-]{5,}\d/g)?.find(v=>v.replace(/\D/g,'').length>=7&&v.replace(/\D/g,'').length<=15)||String(cloud.registrationMobile||'').trim();
+ const values=[['Address',String(st.address||'').trim()],['Mobile',phone],['Enrollment',String(st.enroll||'').trim()]];let shown=false;
+ for(const [key,value] of values){const row=$('dashProfile'+key+'Row'),target=$('dashProfile'+key);target.textContent=value;row.hidden=!value;shown=shown||!!value}
+ $('dashProfileDetails').hidden=!shown;
+ const photo=$('officePhoto'),hasPhoto=validBrand(st.photo);photo.hidden=!hasPhoto;$('dashProfileInitials').hidden=hasPhoto;if(hasPhoto){if(photo.getAttribute('src')!==st.photo)photo.src=st.photo}else photo.removeAttribute('src');
+}
 function renderHomeV4(){
- const officeName=String(db.settings?.name||'').trim();$('dashOfficeName').textContent=officeName||'Advocate Office PRO';
+ syncHomeProfile();
  $('premiumDate').textContent=new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(today()+'T00:00:00Z'));
  const billed=homeMoney(db.invoices,'total'),received=homeMoney(db.invoices,'received'),due=Math.round((billed-received)*100)/100;
  $('sInvoiced').textContent=money(billed);$('sReceived').textContent=money(received);$('sDue').textContent=money(due);$('sCount').textContent=String(db.invoices.length);
@@ -143,7 +154,7 @@ function renderHomeV4(){
 }
 function renderDashboard(){if($('dashboardV4'))renderHomeV4();else renderLegacyDashboard()}
 if($('dashboardV4')){
- for(const [id,tab] of [['premiumNewBill','newInvoice'],['premiumOpenCases','caseList'],['dashOpenWallet','wallet'],['dashOpenClients','clients'],['dashOpenInvoices','invoices'],['dashFeeInvoices','invoices'],['dashRecentAll','invoices'],['dashBackupSettings','settings']])$(id).onclick=()=>homeGoto(tab);
+ for(const [id,tab] of [['premiumNewBill','newInvoice'],['premiumOpenCases','caseList'],['dashOpenWallet','wallet'],['dashOpenClients','clients'],['dashOpenInvoices','invoices'],['dashFeeInvoices','invoices'],['dashRecentAll','invoices'],['dashBackupSettings','settings'],['dashEditProfile','settings']])$(id).onclick=()=>homeGoto(tab);
  $('dashRemindersDiary').onclick=homeOpenDiary;$('premiumOpenDiary').onclick=homeOpenDiary;
  $('dashAddCase').disabled=!writable;$('dashAddCase').onclick=()=>{if(!writable)return;homeGoto('caseList');editLocalCase(null)};
 }
@@ -586,7 +597,7 @@ function validBrand(s){return typeof s==='string'&&s.length<=220000&&/^data:imag
 function brandingImage(s,cls,alt){return validBrand(s)?'<img class="'+cls+'" src="'+s+'" alt="'+alt+'">':''}
 function updateBranding(){
  const st=db.settings||{};$('officeBrandName').textContent=st.name||'आपले कायदेशीर कार्यालय';
- const photo=$('officePhoto');photo.hidden=!validBrand(st.photo);if(!photo.hidden)photo.src=st.photo;else photo.removeAttribute('src');
+ syncHomeProfile();
  for(const key of ['photo','stamp','signature']){let el=$('show_'+key);el.hidden=!validBrand(st[key]);if(!el.hidden)el.src=st[key];else el.removeAttribute('src')}
 }
 function normalizedBackup(d){if(!d||typeof d!=='object'||!Array.isArray(d.invoices)||!Array.isArray(d.clients))throw Error('Invalid backup');
