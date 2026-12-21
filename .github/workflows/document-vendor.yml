@@ -1,0 +1,58 @@
+name: Prepare Document Studio local engines
+on:
+  push:
+    branches: [document-studio-20261221]
+    paths: ['.github/workflows/document-vendor.yml']
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download exact open-source engine versions and verify hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          mkdir -p "$work/output"
+          cd "$work"
+          npm pack --ignore-scripts --silent pdf-lib@1.17.1 tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/eng@1.0.0 @tesseract.js-data/mar@1.0.0 @tesseract.js-data/hin@1.0.0
+          tar xOf pdf-lib-1.17.1.tgz package/dist/pdf-lib.min.js > output/pdf-lib.min.js
+          tar xOf pdf-lib-1.17.1.tgz package/LICENSE.md > output/pdf-lib.LICENSE.md
+          tar xOf tesseract.js-6.0.1.tgz package/dist/tesseract.min.js > output/tesseract.min.js
+          tar xOf tesseract.js-6.0.1.tgz package/dist/worker.min.js > output/worker.min.js
+          tar xOf tesseract.js-6.0.1.tgz package/LICENSE.md > output/tesseract.LICENSE.md
+          tar xOf tesseract.js-6.0.1.tgz package/dist/tesseract.min.js.LICENSE.txt > output/tesseract.min.js.LICENSE.txt
+          tar xOf tesseract.js-6.0.1.tgz package/dist/worker.min.js.LICENSE.txt > output/worker.min.js.LICENSE.txt
+          tar xOf tesseract.js-core-6.0.0.tgz package/tesseract-core-lstm.wasm.js > output/tesseract-core-lstm.wasm.js
+          tar xOf tesseract.js-core-6.0.0.tgz package/LICENSE > output/tesseract-core.LICENSE
+          for lang in eng hin mar; do
+            tar xOf "tesseract.js-data-${lang}-1.0.0.tgz" "package/4.0.0_best_int/${lang}.traineddata.gz" > "output/${lang}.traineddata.gz"
+          done
+          cd output
+          cat > SHA256SUMS <<'CHECKSUMS'
+          45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91  eng.traineddata.gz
+          f3b6a0d320df38d886178cdd727b90dbf9df3db053adb32bd9cf73f0463cda07  hin.traineddata.gz
+          e4c20d649ab646e1d46da35f45d357eea25b7f28af4b0a7af3e205abaf6be788  mar.traineddata.gz
+          f2c9fc00fdb66eb99ac156ba52d734af66d8d309f65753ae809ad34ee2883bcb  pdf-lib.LICENSE.md
+          0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f  pdf-lib.min.js
+          775a35df6f2ae100e02609443e6bd5cafcd07983dd6175454ca4a432a7730687  tesseract-core-lstm.wasm.js
+          c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08  tesseract-core.LICENSE
+          b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1  tesseract.LICENSE.md
+          10fff78484067759c43028a02a72d76d0b90eb17302bb23b58a9ec5410bc928b  tesseract.min.js
+          cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2  tesseract.min.js.LICENSE.txt
+          38645599043239c0eb6db08a6504a92dcdc292200535f3e9339cd77c4443b842  worker.min.js
+          45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac  worker.min.js.LICENSE.txt
+          CHECKSUMS
+          sha256sum -c SHA256SUMS
+          printf '%s\n' 'Local PDF-Lib 1.17.1 (MIT), Tesseract.js 6.0.1 and core 6.0.0 (Apache 2.0), Tesseract traineddata from @tesseract.js-data/* 1.0.0 (Apache 2.0).' > README.txt
+          cd "$GITHUB_WORKSPACE"
+          git fetch origin "${GITHUB_REF_NAME}"
+          git checkout -B "${GITHUB_REF_NAME}" "origin/${GITHUB_REF_NAME}"
+          mkdir -p vendor/document
+          cp "$work"/output/* vendor/document/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/document
+          if ! git diff --cached --quiet; then git commit -m "Vendor verified local PDF and OCR engines"; git push origin "HEAD:${GITHUB_REF_NAME}"; fi
