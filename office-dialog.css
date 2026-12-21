@@ -1,0 +1,23 @@
+/* App-owned dialogs; no browser origin header. */
+.aop-app-dialog{box-sizing:border-box;width:min(92vw,460px);max-width:calc(100vw - 28px);max-height:calc(100dvh - 32px);padding:0;border:1px solid #d5b675;border-radius:22px;background:#fff;color:#14243a;box-shadow:0 18px 70px #0b172966;overflow:auto;overscroll-behavior:contain}
+.aop-app-dialog:not([open]){display:none}
+.aop-app-dialog[open]{animation:aopDialogEnter .2s cubic-bezier(.2,.8,.2,1) both}
+.aop-app-dialog::backdrop{background:rgba(6,18,33,.65);backdrop-filter:blur(2px)}
+.aop-app-dialog.aop-dialog-fallback{position:fixed;inset:0;margin:auto;z-index:2147483647;box-shadow:0 0 0 100vmax rgba(6,18,33,.65)}
+.aop-app-dialog-card{padding:22px;display:grid;gap:14px}
+.aop-app-dialog-brand{color:#756020;font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.aop-app-dialog-title{color:#14243a!important;font-size:20px!important;font-weight:800;line-height:1.25;margin:0!important}
+.aop-app-dialog-message{font-size:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:#243348}
+.aop-app-dialog-input{width:100%;min-height:48px;font:inherit;padding:12px 14px;outline-color:#c99b3b;border:1px solid #b4bdcc;border-radius:11px;background:#fff;color:#14243a}
+.aop-app-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:4px}
+.aop-app-dialog-actions button{appearance:none;min-height:46px;min-width:105px;border-radius:11px;padding:10px 15px;font:600 15px/1.25 system-ui,sans-serif;cursor:pointer;white-space:normal}
+.aop-app-dialog-cancel{border:1px solid #c8d1dd;background:#f4f6fa;color:#14243a}
+.aop-app-dialog-ok{border:1px solid #c99b3b;background:#14243a;color:#fff}
+.aop-app-dialog-actions button:focus-visible,.aop-app-dialog-input:focus-visible{outline:3px solid #c99b3b;outline-offset:2px}
+.aop-app-toast{position:fixed;z-index:2147483646;left:50%;bottom:calc(94px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,460px);width:max-content;padding:13px 18px;border-radius:14px;background:#14243a;color:white;border:1px solid #d5b675;box-shadow:0 8px 25px #14243a55;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;animation:aopToastEnter .22s ease both}
+.aop-app-toast[hidden],.aop-app-dialog [hidden]{display:none!important}
+@keyframes aopDialogEnter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes aopToastEnter{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(min-width:768px){.aop-app-toast{bottom:28px}}
+@media(prefers-reduced-motion:reduce){.aop-app-dialog[open],.aop-app-toast{animation:none}}
+@media print{.aop-app-dialog,.aop-app-toast{display:none!important}}
