@@ -166,9 +166,10 @@ function smartRecords(key){const rows=db.legalWorkspaceV1?.[key];return Array.is
 function smartSnapshot(){
  const day=today(),end=new Date(day+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+7);const until=end.toISOString().slice(0,10);
  const active=(db.ecourtCases||[]).filter(x=>!caseDisposed(x)&&caseValidDay(x.date_next_list));
- const tasks=smartRecords('planner').filter(x=>String(x.status).toLowerCase()!=='completed');
+ const openTask=x=>!['completed','cancelled','canceled'].includes(String(x.status||'').trim().toLowerCase());
+ const tasks=smartRecords('planner').filter(openTask),staffTasks=Array.isArray(db.staffManagement?.tasks)?db.staffManagement.tasks.filter(x=>x&&typeof x==='object'&&openTask(x)):[];
  return {hearings:active.filter(x=>x.date_next_list===day).length,upcoming:active.filter(x=>x.date_next_list>day&&x.date_next_list<=until).length,
-  tasks:tasks.length,dueTasks:tasks.filter(x=>caseValidDay(x.date)&&x.date<=day).length,
+  tasks:tasks.length,dueTasks:tasks.filter(x=>caseValidDay(x.date)&&x.date<=day).length,staffPending:staffTasks.length,staffDue:staffTasks.filter(x=>caseValidDay(x.due)&&x.due<=day).length,
   appointments:smartRecords('appointment').filter(x=>x.status==='Scheduled'&&x.date===day).length,
   dueFees:db.invoices.filter(x=>Number(x.due)>0&&reminderDateValid(x.reminderDate||'')&&x.reminderDate<=day).length,
   balance:db.invoices.reduce((sum,x)=>sum+Math.max(0,Math.round(homeNumber(x.due)*100)),0)/100};
@@ -206,7 +207,7 @@ function smartRefreshTools(){
 }
 function renderSmartHome(){
  if(!$('smartToday'))return;const s=smartSnapshot();
- for(const [id,value] of Object.entries({smartToday:s.hearings,smartUpcomingValue:s.upcoming,smartDue:money(s.balance),smartTasksValue:s.tasks,smartReminderCount:s.hearings+s.dueTasks+s.appointments+s.dueFees,smartRemHearings:s.hearings,smartRemTasks:s.dueTasks,smartRemAppointments:s.appointments,smartRemFees:s.dueFees}))smartSet(id,value);
+ for(const [id,value] of Object.entries({smartToday:s.hearings,smartUpcomingValue:s.upcoming,smartDue:money(s.balance),smartTasksValue:s.tasks+s.staffPending,smartReminderCount:s.hearings+s.dueTasks+s.staffDue+s.appointments+s.dueFees,smartRemStaff:s.staffPending,smartRemHearings:s.hearings,smartRemTasks:s.dueTasks,smartRemAppointments:s.appointments,smartRemFees:s.dueFees}))smartSet(id,value);
  smartSync();if($('smartSearchInput')?.value.trim())smartSearch();
 }
 function smartFocusSection(id){const el=$(id);if(el){el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});el.tabIndex=-1;el.focus({preventScroll:true})}}
@@ -310,7 +311,7 @@ function initSmartHome(){
  $('smartSearchInput').addEventListener('keydown',e=>{if(e.key==='Escape'){e.currentTarget.value='';smartSearch()}else if(e.key==='Enter'){const first=$('smartSearchResults').querySelector('button');if(first){e.preventDefault();first.click()}}});
  bind('smartTodayBtn',()=>smartFocusSection('hearingNotice'));bind('smartUpcomingBtn',()=>homeOpenDiary());bind('smartFeeBtn',()=>smartFocusSection('sDue'));
  bind('smartTasksBtn',()=>navigateOffice('legalWorkspace','planner'));
- bind('smartReminderHearings',()=>smartFocusSection('hearingNotice'));bind('smartReminderTasks',()=>navigateOffice('legalWorkspace','planner'));bind('smartReminderAppointments',()=>navigateOffice('legalWorkspace','appointment'));bind('smartReminderFees',()=>smartFocusSection('paymentReminderRows'));
+ bind('smartReminderHearings',()=>smartFocusSection('hearingNotice'));bind('smartReminderTasks',()=>navigateOffice('legalWorkspace','planner'));bind('smartReminderStaff',()=>navigateOffice('staffManagement'));bind('smartReminderAppointments',()=>navigateOffice('legalWorkspace','appointment'));bind('smartReminderFees',()=>smartFocusSection('paymentReminderRows'));
  const center=$('smartReminderCenter'),bell=$('smartReminderButton');bind('smartReminderButton',()=>{center.open=!center.open;if(center.open)center.scrollIntoView({block:'nearest',behavior:'smooth'})});center.addEventListener('toggle',()=>bell.setAttribute('aria-expanded',String(center.open)));
  for(const id of ['smartAddCase','smartAddClient','smartAddExpense'])$(id).disabled=!writable;
  bind('smartAddCase',()=>{if(writable)$('dashAddCase').click()});
@@ -821,6 +822,7 @@ try{if(window.AOPStaff&&$('staffWorkspace'))window.AOPStaff.start({getData:()=>d
 try{window.AOPDocumentStudio?.start({getData:()=>db,userId:()=>cloud.userId,canSave:()=>writable&&!failed&&cloud.permission==='owner',persist:async()=>{if(!writable||failed||cloud.permission!=='owner')return false;save();await queue;return !failed},today});}catch(e){console.warn('Document Studio unavailable',e);$('documentWorkspace').textContent='Document Studio could not start. Please refresh.';}
 initOfficeNavigation();
 try{initSmartHome();v6Init()}catch(e){console.warn('Homepage enhancement unavailable',e)}
+window.AOPNativeReminderOpen=()=>{navigateOffice('dashboard','',()=>{const center=$('smartReminderCenter');if(center){center.open=true;center.scrollIntoView({block:'start',behavior:'smooth'})}})};
 window.aopOfficeReady=true;
 
 

@@ -1,0 +1,11 @@
+#nativeDailyReminder{display:grid;gap:8px;margin:9px 0 12px;padding:12px;border-radius:12px;border:1px solid #d9e4ed;background:#f6f9fc;color:#203d57}
+#nativeDailyReminder .daily-reminder-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#nativeDailyReminder h3{font-size:14px;margin:0;color:#183b60}
+#nativeDailyReminder .daily-reminder-time{font-size:11px;font-weight:750;background:#e9f0f8;border-radius:16px;padding:5px 9px;color:#254d71}
+#nativeDailyReminder p{font-size:12px;margin:0;line-height:1.5;color:#526a80}
+#dailyReminderControls{display:flex;gap:7px;flex-wrap:wrap}
+#dailyReminderControls[hidden]{display:none}
+#dailyReminderControls button{min-height:39px;border-radius:9px;border:1px solid #d4e0ed;background:white;color:#234460;font:inherit;font-size:12px;font-weight:650;padding:8px 10px;cursor:pointer}
+#dailyReminderControls button:first-child{background:#163f65;color:white;border-color:#163f65}
+#dailyReminderControls button:disabled{opacity:.48;cursor:not-allowed}
+#dailyReminderState{font-weight:650}
