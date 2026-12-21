@@ -55,9 +55,20 @@ function filteredUserPage(){
  if(sort==="name")visible.sort((a,b)=>String(a.username||"").localeCompare(String(b.username||""),"en-IN"));
  else visible.sort((a,b)=>{const x=Date.parse(a.createdAt)||0,y=Date.parse(b.createdAt)||0;return sort==="old"?x-y:y-x});return visible;
 }
+async function openUserProfile(account){
+ const dialog=$("userProfileDialog"), body=$("userProfileFields");if(dialog.open)return;
+ $("userProfileTitle").textContent="User profile / वापरकर्ता माहिती";
+ body.replaceChildren(node("p","Loading profile… / माहिती घेत आहे…"));dialog.showModal();
+ const requestId=++profileRequest;
+ try{const d=await api("user_profile",{userId:account.id});if(!dialog.open||requestId!==profileRequest)return;const p=d.profile;if(!p||p.username!==account.username)throw Error("Profile mismatch.");
+ const fields=[["Username / वापरकर्ता नाव",p.username],["Name / नाव",p.name],["Mobile / मोबाईल",p.mobile],["Mobile verification / पडताळणी",p.mobile?(p.mobileVerified?"Verified":"Not verified"):""],["Email / ईमेल",p.email],["Email verification",p.email?(p.emailVerified?"Verified":"Not verified"):""],["Office name / कार्यालयाचे नाव",p.officeName],["Office address / पत्ता",p.officeAddress],["Office contact / कार्यालय संपर्क",p.officeContact],["Bar enrollment / सनद क्रमांक",p.enrollment],["Account created / नोंदणी",date(p.createdAt)],["Last sign-in / शेवटचे लॉगिन",date(p.lastSignIn)],["Status / स्थिती",p.status]];
+ const dl=document.createElement("dl");dl.className="user-profile-grid";for(const [label,value] of fields){const cell=document.createElement("div");cell.append(node("dt",label),node("dd",value||"Not provided / उपलब्ध नाही"));dl.append(cell)}body.replaceChildren(dl);
+ }catch(e){if(dialog.open&&requestId===profileRequest)body.replaceChildren(node("p",e.message||"Profile unavailable.","error"))}
+}
+let profileRequest=0;$("userProfileDialog").addEventListener("close",()=>{profileRequest++;$("userProfileFields").replaceChildren()});
 function renderUserPage(){
  const visibleRows=filteredUserPage();const body=$("users");body.replaceChildren();
-for(const a of visibleRows){const tr=document.createElement("tr");tr.append(node("td",a.username),node("td",date(a.createdAt)),node("td",a.blocked?"Blocked":a.active?"Enabled":"Pending",a.blocked?"blocked":""));tr.children[0].dataset.label="Username";tr.children[1].dataset.label="Created";tr.children[2].dataset.label="Status";const td=document.createElement("td");td.dataset.label="Action";const btn=node("button",a.blocked?"Unblock":"Block",a.blocked?"secondary":"danger");btn.addEventListener("click",async()=>{if(!await confirmModal((a.blocked?"Unblock ":"Block ")+a.username+"? Blocking revokes office access; records are retained."))return;run(async()=>{await api(a.blocked?"unblock":"block",{userId:a.id});await loadUsers();status("Account updated.");});});td.append(btn);tr.append(td);body.append(tr);}
+for(const a of visibleRows){const tr=document.createElement("tr");tr.append(node("td",a.username),node("td",date(a.createdAt)),node("td",a.blocked?"Blocked":a.active?"Enabled":"Pending",a.blocked?"blocked":""));tr.children[0].dataset.label="Username";tr.children[1].dataset.label="Created";tr.children[2].dataset.label="Status";const td=document.createElement("td");td.dataset.label="Action";const btn=node("button",a.blocked?"Unblock":"Block",a.blocked?"secondary":"danger");btn.addEventListener("click",async()=>{if(!await confirmModal((a.blocked?"Unblock ":"Block ")+a.username+"? Blocking revokes office access; records are retained."))return;run(async()=>{await api(a.blocked?"unblock":"block",{userId:a.id});await loadUsers();status("Account updated.");});});const profile=node('button','View profile / माहिती','secondary');profile.type='button';profile.addEventListener('click',()=>openUserProfile(a));td.append(profile,btn);tr.append(td);body.append(tr);}
 if(!visibleRows.length){const tr=document.createElement("tr"),td=node("td","No matching username accounts.");td.colSpan=4;td.dataset.empty="true";tr.append(td);body.append(tr);}
 
  val("v6PageFiltered",visibleRows.length+" of "+rows.length+" accounts on this page");$("csv").disabled=!visibleRows.length;
