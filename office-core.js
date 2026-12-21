@@ -7,7 +7,7 @@ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'n
 function nextNo(){let y=new Date().getFullYear();let max=Math.max(Number(db.invoiceSeq?.[y])||0,...db.invoices.map(i=>{let m=String(i.number).match(new RegExp('^AO/'+y+'/(\\d+)$'));return m?Number(m[1]):0}));return 'AO/'+y+'/'+String(max+1).padStart(4,'0')}
 // App-style same-document navigation: no reload, no case/client details in history.
 const navSession=Date.now().toString(36)+Math.random().toString(36).slice(2);
-const tabLabels={dashboard:'Home',newInvoice:'New invoice',invoices:'Invoices',clients:'Clients',caseList:'My cases',wallet:'Wallet',officeTools:'Office tools',legalWorkspace:'Legal workspace',settings:'Settings',staffManagement:'Staff Management',invoicePreview:'Invoice preview'};
+const tabLabels={dashboard:'Home',newInvoice:'New invoice',invoices:'Invoices',clients:'Clients',caseList:'My cases',wallet:'Wallet',officeTools:'Office tools',legalWorkspace:'Legal workspace',settings:'Settings',staffManagement:'Staff Management',documentStudio:'Document Studio',invoicePreview:'Invoice preview'};
 let navRoute={navSession,page:'dashboard',tool:'',depth:0},navPending=false,routeDecisionPending=false;
 const navScroll=new Map();
 function closeMobileMenu(){if($('mobileMenu'))$('mobileMenu').hidden=true;$('mobileMore')?.setAttribute('aria-expanded','false')}
@@ -29,7 +29,7 @@ function renderRoute(route,scroll=0){
  closeMobileMenu();document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden',p.id!==id));
  document.querySelectorAll('.tab').forEach(b=>{const yes=b.dataset.tab===id;b.classList.toggle('active',yes||(id==='legalWorkspace'&&!!$('homeLegalGrid')&&b.dataset.tab==='dashboard'));if(yes)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  const more=$('mobileMore');if(more)more.classList.toggle('active',id!=='legalWorkspace'&&id!=='newInvoice'&&!document.querySelector('.mobile-link[data-tab="'+id+'"]'));$('v6MobileCreate')?.classList.toggle('active',id==='newInvoice');
- if(id==='dashboard')renderDashboard();if(id==='invoices')renderInvoices();if(id==='clients')renderClients();if(id==='caseList')renderCaseList();if(id==='officeTools')renderPro();if(id==='wallet')cashRender();if(id==='staffManagement')window.AOPStaff?.render();
+ if(id==='dashboard')renderDashboard();if(id==='invoices')renderInvoices();if(id==='clients')renderClients();if(id==='caseList')renderCaseList();if(id==='officeTools')renderPro();if(id==='wallet')cashRender();if(id==='staffManagement')window.AOPStaff?.render();if(id==='documentStudio')window.AOPDocumentStudio?.render();
  if(id==='legalWorkspace'){if(window.AOPLegalTools?.setTool)window.AOPLegalTools.setTool(route.tool);else window.AOPLegalTools?.render()}
  const bar=$('officeNavBar');if(bar){bar.hidden=id==='dashboard';$('officeNavLabel').textContent=route.tool&&id==='legalWorkspace'?($('legalSelected')?.textContent||'Legal tool'):tabLabels[id];}
  window.scrollTo(0,scroll);
@@ -818,6 +818,7 @@ try {
  if(window.AOPLegalTools&&$('legalWorkspace'))window.AOPLegalTools.start({getData:()=>db,canWrite:writable,canSave:()=>writable&&!failed,persist:async()=>{if(!writable||failed)return false;save();await queue;return !failed},showTab,navigateTool:id=>navigateOffice("legalWorkspace",id),goBack:officeBack,today});
 }catch(e){console.warn('Legal Workspace unavailable',e);if($('legalStatus'))$('legalStatus').textContent='Legal Workspace could not start. Refresh the office.';}
 try{if(window.AOPStaff&&$('staffWorkspace'))window.AOPStaff.start({getData:()=>db,canSave:()=>writable&&!failed&&cloud.permission==='owner',persist:async()=>{if(!writable||failed||cloud.permission!=='owner')return false;save();await queue;return !failed},today});else if($('staffWorkspace'))$('staffWorkspace').textContent='Staff Management could not load. Please refresh.';}catch(e){console.warn('Staff Management unavailable',e);if($('staffWorkspace'))$('staffWorkspace').textContent='Staff Management could not load. Please refresh.';}
+try{window.AOPDocumentStudio?.start({getData:()=>db,userId:()=>cloud.userId,canSave:()=>writable&&!failed&&cloud.permission==='owner',persist:async()=>{if(!writable||failed||cloud.permission!=='owner')return false;save();await queue;return !failed},today});}catch(e){console.warn('Document Studio unavailable',e);$('documentWorkspace').textContent='Document Studio could not start. Please refresh.';}
 initOfficeNavigation();
 try{initSmartHome();v6Init()}catch(e){console.warn('Homepage enhancement unavailable',e)}
 window.aopOfficeReady=true;
