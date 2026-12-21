@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 let db=normalizedBackup(cloud.data); db.settings??={}; db.invoices??=[]; db.clients??=[]; const writable=cloud.canWrite;
 let editingInvoiceId=null;
-let queue=Promise.resolve(), failed=false; const save=()=>{if(!writable){window.AOPDialog.alert('Read-only workspace. Ask the office owner.');return;}const data=JSON.parse(JSON.stringify(db)); queue=queue.then(async()=>{if(failed)return; const j=await window.saveOfficeState(data,cloud.revision);cloud.revision=j.revision;}).catch(e=>{failed=true;window.AOPDialog.alert('Cloud save failed: '+e.message+' — download Backup before reloading.');});};
+let queue=Promise.resolve(), failed=false; const save=()=>{if(!writable){window.AOPDialog.alert('Read-only workspace. Ask the office owner.');return;}const data=JSON.parse(JSON.stringify(db)); smartPending++;smartSync();queue=queue.then(async()=>{if(failed)return;const j=await window.saveOfficeState(data,cloud.revision);cloud.revision=j.revision;smartSaved=true;}).catch(e=>{failed=true;window.AOPDialog.alert('Cloud save failed: '+e.message+' — download Backup before reloading.');}).finally(()=>{smartPending=Math.max(0,smartPending-1);smartSync()});};
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function nextNo(){let y=new Date().getFullYear();let max=Math.max(Number(db.invoiceSeq?.[y])||0,...db.invoices.map(i=>{let m=String(i.number).match(new RegExp('^AO/'+y+'/(\\d+)$'));return m?Number(m[1]):0}));return 'AO/'+y+'/'+String(max+1).padStart(4,'0')}
 // App-style same-document navigation: no reload, no case/client details in history.
@@ -143,6 +143,94 @@ function syncHomeProfile(){
  $('dashProfileDetails').hidden=!shown;
  const photo=$('officePhoto'),hasPhoto=validBrand(st.photo);photo.hidden=!hasPhoto;$('dashProfileInitials').hidden=hasPhoto;if(hasPhoto){if(photo.getAttribute('src')!==st.photo)photo.src=st.photo}else photo.removeAttribute('src');
 }
+
+/* Smart home: read-only counts and search over the authenticated workspace already in memory. */
+const smartDefaultTools=['notice','draft','calculator','limitation'];
+let smartFavorites=null,smartShowAll=false,smartPending=0,smartSaved=false;
+const smartL10n={"smartSearch":{"en":"Search your office","mr":"कार्यालयात शोधा"},"smartOverview":{"en":"Today's overview","mr":"आजचा आढावा"},"smartHearings":{"en":"Today's hearings","mr":"आजच्या सुनावण्या"},"smartUpcoming":{"en":"Next 7 days","mr":"पुढील ७ दिवस"},"smartTasks":{"en":"Open tasks","mr":"प्रलंबित कामे"},"smartQuick":{"en":"Quick actions","mr":"जलद कृती"},"smartClient":{"en":"New client","mr":"नवीन पक्षकार"},"smartExpense":{"en":"Add expense","mr":"खर्च जोडा"},"smartProfile":{"en":"Office details","mr":"कार्यालयाची माहिती"},"smartAllTools":{"en":"Show all tools","mr":"सर्व साधने दाखवा"},"smartFavorites":{"en":"Show favorites","mr":"आवडती साधने दाखवा"},"smartCustomize":{"en":"Choose favorite tools","mr":"आवडती साधने निवडा"},"smartReminders":{"en":"Reminder center","mr":"स्मरणपत्र केंद्र"},"smartAppointments":{"en":"Today's appointments","mr":"आजच्या भेटी"},"smartDueTasks":{"en":"Tasks due today or earlier","mr":"आजची किंवा थकीत कामे"},"smartDueFees":{"en":"Payment reminders due","mr":"बाकी फी स्मरणपत्रे"},"smartNoResults":{"en":"No matching saved records","mr":"जुळणारी नोंद नाही"},"smartLoaded":{"en":"Cloud data loaded","mr":"क्लाउड माहिती लोड झाली"},"smartSaving":{"en":"Saving changes…","mr":"बदल जतन होत आहेत…"},"smartSaved":{"en":"Changes saved","mr":"बदल जतन झाले"},"smartFailed":{"en":"Save failed – export backup","mr":"जतन अयशस्वी – बॅकअप घ्या"},"smartOffline":{"en":"Offline – connection needed","mr":"ऑफलाइन – इंटरनेट आवश्यक"},"smartHint":{"en":"Party name, CNR, client or invoice","mr":"पक्षकार, CNR, ग्राहक किंवा बिल"}};
+function smartLabel(host,key){
+ const row=smartL10n[key];if(!host||!row)return;
+ const secondary=homeElem('span','aop-secondary aop-line',row.mr);
+ secondary.dataset.aopL10n=key;secondary.lang='mr';secondary.dir='ltr';
+ host.replaceChildren(document.createTextNode(row.en+' '),secondary);
+}
+function smartSet(id,value){const el=$(id);if(el)el.textContent=String(value)}
+function smartSync(){
+ const host=$('smartSync');if(!host)return;
+ const [state,key]=failed?['failed','smartFailed']:navigator.onLine===false?['offline','smartOffline']:smartPending?['saving','smartSaving']:smartSaved?['saved','smartSaved']:['loaded','smartLoaded'];
+ if(host.dataset.state!==state){host.dataset.state=state;smartLabel($('smartSyncText'),key)}
+}
+function smartRecords(key){const rows=db.legalWorkspaceV1?.[key];return Array.isArray(rows)?rows.filter(x=>x&&typeof x==='object'):[]}
+function smartSnapshot(){
+ const day=today(),end=new Date(day+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+7);const until=end.toISOString().slice(0,10);
+ const active=(db.ecourtCases||[]).filter(x=>!caseDisposed(x)&&caseValidDay(x.date_next_list));
+ const tasks=smartRecords('planner').filter(x=>String(x.status).toLowerCase()!=='completed');
+ return {hearings:active.filter(x=>x.date_next_list===day).length,upcoming:active.filter(x=>x.date_next_list>day&&x.date_next_list<=until).length,
+  tasks:tasks.length,dueTasks:tasks.filter(x=>caseValidDay(x.date)&&x.date<=day).length,
+  appointments:smartRecords('appointment').filter(x=>x.status==='Scheduled'&&x.date===day).length,
+  dueFees:db.invoices.filter(x=>Number(x.due)>0&&reminderDateValid(x.reminderDate||'')&&x.reminderDate<=day).length,
+  balance:db.invoices.reduce((sum,x)=>sum+Math.max(0,Math.round(homeNumber(x.due)*100)),0)/100};
+}
+function smartNormalize(v){return String(v??'').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g,' ').trim()}
+function smartSearch(){
+ const input=$('smartSearchInput'),host=$('smartSearchResults');if(!input||!host)return;
+ const raw=input.value.trim(),words=smartNormalize(raw).split(' ').filter(Boolean);host.replaceChildren();host.hidden=!words.length;if(!words.length)return;
+ const matches=v=>{const hay=smartNormalize(v);return words.every(w=>hay.includes(w))};
+ const cases=[],clients=[],invoices=[];
+ for(const x of db.ecourtCases||[]){
+   const title=casePartyTitle(x),meta=[caseTitle(x),x.cino,x.establishment_name].filter(Boolean).join(' · ');
+   if(matches([title,meta,...casePartyNames(x,'p'),...casePartyNames(x,'r')].join(' ')))cases.push({title,meta,open:()=>{homeGoto('caseList');editLocalCase(x)}});
+ }
+ for(const [i,x] of db.clients.entries()){
+   if(matches([x.name,x.caseNo,x.phone,x.court].filter(Boolean).join(' ')))clients.push({title:x.name||'Client',meta:[x.caseNo,x.court].filter(Boolean).join(' · '),open:()=>{homeGoto('clients');const row=$('clientRows')?.children[i];if(row){row.tabIndex=-1;row.focus({preventScroll:true});row.scrollIntoView({block:'center',behavior:'smooth'})}}});
+ }
+ for(const x of db.invoices){if(matches([x.client,x.number,x.caseNo,x.phone].filter(Boolean).join(' ')))invoices.push({title:x.client||'Invoice',meta:[x.number,x.caseNo].filter(Boolean).join(' · '),open:()=>viewInvoice(x.id)})}
+ const merged=[...cases.slice(0,5).map(v=>({...v,type:'Case'})),...clients.slice(0,3).map(v=>({...v,type:'Client'})),...invoices.slice(0,3).map(v=>({...v,type:'Invoice'}))];
+ if(!merged.length){const el=homeElem('p','home-empty');smartLabel(el,'smartNoResults');host.append(el);return}
+ for(const m of merged){const b=homeElem('button','smart-result');b.type='button';b.append(homeElem('strong','',m.title),homeElem('small','',m.type+(m.meta?' · '+m.meta:'')));b.onclick=()=>{input.value='';host.replaceChildren();host.hidden=true;m.open()};host.append(b)}
+}
+function smartFavoriteKey(){return 'advpro-smart-favorites-v1:'+String(cloud.userId||'')}
+function smartLoadFavorites(){
+ if(smartFavorites)return;
+ smartFavorites=new Set(smartDefaultTools);
+ try{const v=JSON.parse(localStorage.getItem(smartFavoriteKey())||'null');if(Array.isArray(v))smartFavorites=new Set(v.filter(x=>typeof x==='string'))}catch{}
+}
+function smartRefreshTools(){
+ const grid=$('homeLegalGrid');if(!grid)return;smartLoadFavorites();
+ const tools=Array.from(grid.querySelectorAll('[data-legal-tool]'));
+ const shown=smartShowAll||!tools.some(b=>smartFavorites.has(b.dataset.legalTool));
+ for(const b of tools)b.hidden=!shown&&!smartFavorites.has(b.dataset.legalTool);
+ const toggle=$('smartAllTools');toggle.setAttribute('aria-expanded',String(shown));smartLabel(toggle,shown?'smartFavorites':'smartAllTools');toggle.hidden=!tools.some(b=>smartFavorites.has(b.dataset.legalTool));
+}
+function renderSmartHome(){
+ if(!$('smartToday'))return;const s=smartSnapshot();
+ for(const [id,value] of Object.entries({smartToday:s.hearings,smartUpcomingValue:s.upcoming,smartDue:money(s.balance),smartTasksValue:s.tasks,smartReminderCount:s.hearings+s.dueTasks+s.appointments+s.dueFees,smartRemHearings:s.hearings,smartRemTasks:s.dueTasks,smartRemAppointments:s.appointments,smartRemFees:s.dueFees}))smartSet(id,value);
+ smartSync();if($('smartSearchInput')?.value.trim())smartSearch();
+}
+function smartFocusSection(id){const el=$(id);if(el){el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});el.tabIndex=-1;el.focus({preventScroll:true})}}
+function initSmartHome(){
+ if(!$('smartSearchInput'))return;
+ const bind=(id,fn)=>{const el=$(id);if(el)el.addEventListener('click',fn)};
+ $('smartSearchInput').addEventListener('input',smartSearch);
+ $('smartSearchInput').addEventListener('keydown',e=>{if(e.key==='Escape'){e.currentTarget.value='';smartSearch()}else if(e.key==='Enter'){const first=$('smartSearchResults').querySelector('button');if(first){e.preventDefault();first.click()}}});
+ bind('smartTodayBtn',()=>smartFocusSection('hearingNotice'));bind('smartUpcomingBtn',()=>homeOpenDiary());bind('smartFeeBtn',()=>smartFocusSection('sDue'));
+ bind('smartTasksBtn',()=>navigateOffice('legalWorkspace','planner'));
+ bind('smartReminderHearings',()=>smartFocusSection('hearingNotice'));bind('smartReminderTasks',()=>navigateOffice('legalWorkspace','planner'));bind('smartReminderAppointments',()=>navigateOffice('legalWorkspace','appointment'));bind('smartReminderFees',()=>smartFocusSection('paymentReminderRows'));
+ const center=$('smartReminderCenter'),bell=$('smartReminderButton');bind('smartReminderButton',()=>{center.open=!center.open;if(center.open)center.scrollIntoView({block:'nearest',behavior:'smooth'})});center.addEventListener('toggle',()=>bell.setAttribute('aria-expanded',String(center.open)));
+ for(const id of ['smartAddCase','smartAddClient','smartAddExpense'])$(id).disabled=!writable;
+ bind('smartAddCase',()=>{if(writable)$('dashAddCase').click()});
+ bind('smartAddClient',()=>{if(writable){homeGoto('clients');$('cName').focus()}});
+ bind('smartAddExpense',()=>{if(writable){homeGoto('wallet');walletQuick('expense')}});
+ smartLoadFavorites();const options=$('smartFavoriteOptions');
+ for(const b of $('homeLegalGrid').querySelectorAll('[data-legal-tool]')){
+   const id=b.dataset.legalTool,choice=homeElem('label',''),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=smartFavorites.has(id);
+   const title=homeElem('span','',b.querySelector('strong').textContent);const secondary=b.querySelector('[data-aop-l10n]');if(secondary)title.append(secondary.cloneNode(true));
+   checkbox.onchange=()=>{if(checkbox.checked)smartFavorites.add(id);else smartFavorites.delete(id);try{localStorage.setItem(smartFavoriteKey(),JSON.stringify([...smartFavorites]))}catch{}smartRefreshTools()};choice.append(checkbox,title);options.append(choice);
+ }
+ bind('smartAllTools',()=>{smartShowAll=!smartShowAll;smartRefreshTools()});smartRefreshTools();
+ window.addEventListener('online',smartSync);window.addEventListener('offline',smartSync);renderSmartHome();
+}
+
 function renderHomeV4(){
  syncHomeProfile();
  $('premiumDate').textContent=new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(today()+'T00:00:00Z'));
@@ -150,7 +238,7 @@ function renderHomeV4(){
  $('sInvoiced').textContent=money(billed);$('sReceived').textContent=money(received);$('sDue').textContent=money(due);$('sCount').textContent=String(db.invoices.length);
  const pct=billed>0?Math.max(0,Math.min(100,Math.round(received/billed*1000)/10)):0;
  $('dashCollectionRate').textContent=pct+'%';$('dashCollectionProgress').setAttribute('aria-valuenow',String(pct));$('dashCollectionBar').style.width=pct+'%';$('dashCollectionHint').textContent=billed>0?money(received)+' received of '+money(billed):'No billed fees yet';
- homePaymentReminders();homeCourtReminders();homeRecentInvoices()
+ homePaymentReminders();homeCourtReminders();homeRecentInvoices();renderSmartHome()
 }
 function renderDashboard(){if($('dashboardV4'))renderHomeV4();else renderLegacyDashboard()}
 if($('dashboardV4')){
@@ -635,6 +723,7 @@ try {
  if(window.AOPLegalTools&&$('legalWorkspace'))window.AOPLegalTools.start({getData:()=>db,canWrite:writable,canSave:()=>writable&&!failed,persist:async()=>{if(!writable||failed)return false;save();await queue;return !failed},showTab,navigateTool:id=>navigateOffice("legalWorkspace",id),goBack:officeBack,today});
 }catch(e){console.warn('Legal Workspace unavailable',e);if($('legalStatus'))$('legalStatus').textContent='Legal Workspace could not start. Refresh the office.';}
 initOfficeNavigation();
+try{initSmartHome()}catch(e){console.warn('Smart homepage enhancement unavailable',e)}
 window.aopOfficeReady=true;
 
 
