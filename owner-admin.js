@@ -1,9 +1,9 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const root=document.documentElement;
-function theme(mode){root.dataset.theme=mode;$("themeToggle").textContent=mode==="dark"?"Light mode":"Dark mode";$("themeToggle").setAttribute("aria-pressed",String(mode==="light"));try{localStorage.setItem("advpro-admin-theme",mode)}catch{}}
+function theme(mode){root.dataset.theme=mode;const label=mode==="dark"?"Light mode":"Dark mode";$("themeToggle").textContent=label;$("themeToggle").dataset.aopUi=label;window.AOPL10n?.mark($("themeToggle"),label);$("themeToggle").setAttribute("aria-pressed",String(mode==="light"));try{localStorage.setItem("advpro-admin-theme",mode)}catch{}}
 let savedTheme="dark";try{if(localStorage.getItem("advpro-admin-theme")==="light")savedTheme="light"}catch{}theme(savedTheme);$("themeToggle").addEventListener("click",()=>theme(root.dataset.theme==="dark"?"light":"dark"));
-const confirmModal=message=>new Promise(resolve=>{const d=$("confirmDialog");if(d.open||typeof d.showModal!=="function"){resolve(false);return;}$("confirmMessage").textContent=message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal();});
+const confirmModal=message=>new Promise(resolve=>{const d=$("confirmDialog");if(d.open||typeof d.showModal!=="function"){resolve(false);return;}$("confirmMessage").textContent=message.includes("Blocking revokes office access; records are retained.")?message+"\n"+(window.AOPL10n?.text("Blocking revokes office access; records are retained.")||""):message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal();});
 const url="https://bucwzyettrqfudcmmzlt.supabase.co",key="sb_publishable_ZY1D0FpfdxTaQX6xSM-_FA_3cdYgi42";
 const initialType=new URLSearchParams(location.hash.slice(1)).get("type");
 const client=window.AOPCreateClient(url,key,{auth:{storageKey:"aop-owner-admin-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -33,11 +33,11 @@ $("loginForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{er
 $("reset").addEventListener("click",()=>run(async()=>{const email=$("email").value.trim();if(!email||!$("email").checkValidity())throw Error("Enter your owner email address first.");err(await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/admin.html"}));status("If this owner account can receive email, a password reset link will be sent. Check your inbox and spam folder.");}));
 $("setPasswordForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{if($("newPassword").value!==$("confirmPassword").value)throw Error("Passwords do not match.");if(new TextEncoder().encode($("newPassword").value).length>72)throw Error("Password is too long.");err(await client.auth.updateUser({password:$("newPassword").value}));$("newPassword").value=$("confirmPassword").value="";await client.auth.signOut({scope:"local"});location.replace("/admin.html");});});
 $("logout").addEventListener("click",()=>run(async()=>{err(await client.auth.signOut({scope:"local"}));location.replace("/admin.html");}));
-function node(tag,text,cls){const n=document.createElement(tag);n.textContent=String(text??"");if(cls)n.className=cls;return n;}
+function node(tag,text,cls){const n=document.createElement(tag);n.textContent=String(text??"");if(cls)n.className=cls;if(tag==="button"||tag==="option"){n.dataset.aopUi=String(text??"");window.AOPL10n?.mark(n,text);}return n;}
 const date=v=>v?new Date(v).toLocaleString("en-IN"):"—";
 let search="",ticketPage=0,rows=[],panel="overview";
 function val(id,v){$(id).textContent=String(v??"—");}
-function setPanel(id){panel=id;for(const b of document.querySelectorAll("[data-panel]")){const yes=b.dataset.panel===id;b.classList.toggle("selected",yes);b.setAttribute("aria-pressed",String(yes));if(yes)val("panelTitle",b.textContent);}for(const s of document.querySelectorAll("[data-view]"))s.hidden=s.dataset.view!==id;}
+function setPanel(id){panel=id;for(const b of document.querySelectorAll("[data-panel]")){const yes=b.dataset.panel===id;b.classList.toggle("selected",yes);b.setAttribute("aria-pressed",String(yes));if(yes){const title=b.dataset.aopAdminTitle||b.textContent;val("panelTitle",title);$("panelTitle").dataset.aopUi=title;window.AOPL10n?.mark($("panelTitle"),title);}}for(const s of document.querySelectorAll("[data-view]"))s.hidden=s.dataset.view!==id;}
 function navigate(id){setPanel(id);if(panel==="support")run(loadTickets);if(panel==="notices")run(loadPush);if(panel==="revenue")run(loadAds);}
 for(const b of document.querySelectorAll("[data-panel]"))b.addEventListener("click",()=>navigate(b.dataset.panel));for(const b of document.querySelectorAll("[data-open]"))b.addEventListener("click",()=>navigate(b.dataset.open));
 async function loadUsers(){
