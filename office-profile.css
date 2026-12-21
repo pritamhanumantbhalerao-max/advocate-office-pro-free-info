@@ -1,0 +1,73 @@
+/* Private dashboard profile and compact navigation; only the signed-in office uses these styles. */
+header.aop-office-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px max(18px,calc((100% - 1180px)/2));border-bottom:2px solid #c99b3b;background:linear-gradient(117deg,#0d2036 0%,#153d57 100%);background-size:100%;animation:none;box-shadow:0 5px 18px #10273a1b}
+header.aop-office-header .brand{display:flex;min-width:0;gap:0;align-items:center}
+header.aop-office-header .brand-left{display:flex;gap:11px;min-width:0;align-items:center;width:100%}
+header.aop-office-header .brand-left>.adv-logo{width:48px;height:48px;flex-basis:48px}
+header.aop-office-header .brand-left>div:last-child{min-width:0;flex:1}
+header.aop-office-header .brand h1{font-size:clamp(17px,2.2vw,22px);line-height:1.2;letter-spacing:-.02em;color:#fff;overflow-wrap:anywhere}
+header.aop-office-header .brand p{font-size:12px;line-height:1.35;margin:4px 0 0;color:#c9dce7;overflow-wrap:anywhere}
+header.aop-office-header .actions{display:flex;justify-content:flex-end;align-items:center;min-width:0;gap:8px;flex-wrap:wrap;margin:0;grid-column:auto}
+header.aop-office-header .actions>.btn{margin:0;min-height:42px;padding:8px 13px;white-space:normal;text-align:center;font-size:13px;line-height:1.3}
+header.aop-office-header #publicLogout{border:1px solid #8296a9;background:#ffffff0e;color:#fff}
+header.aop-office-header .aop-language-picker{margin:0;min-height:42px;padding:4px 7px;flex:0 1 auto;background:#ffffff0b;border-color:#bc9a54}
+header.aop-office-header .aop-language-picker select{font-size:13px;min-height:32px;min-width:90px;max-width:132px;background:#153950}
+#dashboard #dashboardV4 .aop-practice-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:18px;min-height:0;isolation:isolate;overflow:hidden;padding:clamp(17px,3vw,28px);border:1px solid #315667;border-radius:22px;background:linear-gradient(126deg,#0d243b 0%,#123e53 63%,#15575b 100%);color:#fff;box-shadow:0 12px 27px #16394a26}
+#dashboard #dashboardV4 .aop-practice-card::after{width:260px;height:260px;right:-120px;top:-160px;border:24px solid #e6ba5230;outline:1px solid #ffffff26;animation:homeOrbit 10s ease-in-out 2 alternate;z-index:-1}
+#dashboard .aop-profile-identity{grid-column:1;grid-row:1;display:flex;align-items:center;gap:15px;min-width:0}
+#dashboard .aop-profile-avatar{position:relative;flex:none;width:76px;height:76px;border-radius:21px;border:1px solid #dab76d;background:linear-gradient(155deg,#ffffff1a,#c99b3b23);display:grid;place-items:center;box-shadow:inset 0 0 0 4px #ffffff0c;overflow:hidden;color:#f6da9b;font-weight:800;font-size:25px;letter-spacing:.02em}
+#dashboard .aop-profile-avatar .office-profile{width:100%;height:100%;object-fit:cover;border:0;border-radius:19px}
+#dashboard .aop-profile-avatar #dashProfileInitials{line-height:1;unicode-bidi:isolate}
+#dashboard .aop-practice-card .home-hero-copy{min-width:0;display:grid;gap:5px}
+#dashboard .aop-practice-card .home-date{font-size:12px;font-weight:600;color:#f3d799;line-height:1.3}
+#dashboard .aop-practice-card #dashOfficeName{font-size:clamp(1.35rem,3.4vw,2.35rem);line-height:1.18;letter-spacing:-.027em;margin:0;overflow-wrap:anywhere}
+#dashboard .aop-profile-subtitle{color:#c9e0e6;font-size:13px!important;line-height:1.35;overflow-wrap:anywhere}
+#dashboard .aop-profile-details{display:grid;grid-column:1/-1;grid-row:2;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));gap:9px;margin:0;padding:0;min-width:0}
+#dashboard .aop-profile-detail{display:flex;flex-direction:column;gap:5px;padding:11px 13px;background:#ffffff0c;border:1px solid #ffffff28;border-radius:12px;min-width:0}
+#dashboard .aop-profile-detail dt{font-size:11px;line-height:1.35;font-weight:650;color:#e6c981;overflow-wrap:anywhere}
+#dashboard .aop-profile-detail dt .aop-secondary{font-size:10px;color:#d2e4e6;opacity:1;line-height:1.35;margin-top:1px}
+#dashboard .aop-profile-detail dd{margin:0;color:#fff;font-size:14px;line-height:1.45;font-weight:650;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;font-variant-numeric:tabular-nums}
+#dashboard .aop-profile-actions{grid-column:2;grid-row:1;display:flex;align-self:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
+#dashboard .aop-profile-actions button{white-space:normal!important;overflow-wrap:anywhere;font-size:13px;line-height:1.35;margin:0;min-height:44px;padding:10px 13px}
+#dashboard .aop-profile-actions .aop-profile-edit{color:#f6e6be;background:#ffffff0c;border:1px solid #d7b86e}
+#dashboard .aop-profile-actions .gold{background:linear-gradient(100deg,#d7a746,#f0cf82);color:#14243a;border:1px solid #e7c474;font-weight:750}
+#dashboard #dashboardV4{gap:clamp(12px,1.9vw,18px)}
+#dashboard .home-shortcuts{gap:10px}
+#dashboard .home-shortcut{border-radius:16px;align-items:center;min-height:76px;padding:13px;box-shadow:0 3px 10px #152b4107}
+#dashboard .home-shortcut>span:nth-child(2){gap:4px}
+#dashboard .home-shortcut strong,#dashboard .home-shortcut small{overflow-wrap:anywhere}
+#dashboard .home-legal-grid{gap:10px;align-items:stretch}
+#dashboard .home-legal-card{min-width:0;min-height:108px;padding:9px 5px;gap:5px;box-shadow:0 3px 10px #152b4107}
+#dashboard .home-legal-card strong,#dashboard .home-legal-card small{overflow-wrap:anywhere;max-width:100%;white-space:normal}
+.aop-office-footer{max-width:1180px;margin:8px auto 0;padding:15px 14px 18px;border-top:1px solid #dce4ef;text-align:center;color:#607287}
+.aop-office-footer .aop-footer-links{display:flex;justify-content:center;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.aop-office-footer .platform-support{display:inline-block;margin:0;padding:9px 6px;color:#244c6b;text-decoration:none;font-size:13px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
+.aop-office-footer .platform-support:hover{text-decoration:underline}
+.aop-office-footer small{font-size:11px;display:block;margin-top:5px}
+@media(max-width:760px){
+ header.aop-office-header{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px}
+ header.aop-office-header .brand-left>.adv-logo{width:43px;height:43px;flex-basis:43px}
+ header.aop-office-header .actions{justify-content:space-between;gap:7px}
+ header.aop-office-header .actions>.btn{min-height:40px;max-width:53%;padding:7px 10px;font-size:12px}
+ header.aop-office-header .aop-language-picker{min-height:40px;max-width:60%}
+ #dashboard #dashboardV4 .aop-practice-card{grid-template-columns:minmax(0,1fr);gap:13px;padding:17px;border-radius:20px}
+ #dashboard .aop-profile-identity{grid-column:1;grid-row:1;gap:10px;align-items:center}
+ #dashboard .aop-profile-avatar{width:54px;height:54px;border-radius:15px;font-size:20px}
+ #dashboard .aop-profile-avatar .office-profile{border-radius:13px}
+ #dashboard .aop-practice-card #dashOfficeName{font-size:clamp(1.24rem,4.5vw,1.8rem);line-height:1.22}
+ #dashboard .aop-practice-card .home-date{font-size:11px}
+ #dashboard .aop-profile-subtitle{font-size:12px!important}
+ #dashboard .aop-profile-details{grid-column:1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #dashboard .aop-profile-address{grid-column:1/-1}
+ #dashboard .aop-profile-detail{padding:9px 10px;border-radius:11px;gap:4px}
+ #dashboard .aop-profile-detail dd{font-size:13px}
+ #dashboard .aop-profile-actions{grid-column:1;grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;width:100%}
+ #dashboard .aop-profile-actions button{width:100%;min-height:46px;padding:10px 8px;font-size:12px}
+ #dashboard .home-shortcuts{gap:8px}
+ #dashboard .home-shortcut{padding:10px;min-height:70px}
+ #dashboard .home-legal-grid{gap:8px}
+ #dashboard .home-legal-card{padding:8px 4px}
+ .aop-office-footer{margin:4px 10px 0;padding:10px 4px 18px}
+}
+@media(max-width:340px){#dashboard .aop-profile-details{grid-template-columns:minmax(0,1fr)}#dashboard .aop-profile-actions{grid-template-columns:minmax(0,1fr)}header.aop-office-header .actions{justify-content:flex-start}header.aop-office-header .actions>.btn{max-width:100%}}
+@media(prefers-reduced-motion:reduce){#dashboard #dashboardV4 .aop-practice-card::after{animation:none!important}}
+@media print{.aop-office-header,.aop-office-footer{display:none!important}}
