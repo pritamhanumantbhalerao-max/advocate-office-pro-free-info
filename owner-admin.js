@@ -7,7 +7,7 @@ const confirmModal=message=>new Promise(resolve=>{const d=$("confirmDialog");if(
 const url="https://bucwzyettrqfudcmmzlt.supabase.co",key="sb_publishable_ZY1D0FpfdxTaQX6xSM-_FA_3cdYgi42";
 const initialType=new URLSearchParams(location.hash.slice(1)).get("type");
 const client=window.AOPCreateClient(url,key,{auth:{storageKey:"aop-owner-admin-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const show=id=>{for(const x of ["login","passwordSetup","dashboard"])$(x).hidden=x!==id;};
+const show=id=>{for(const x of ["login","passwordSetup","mfaChallenge","dashboard"])$(x).hidden=x!==id;};
 const status=(msg,error=false)=>{$("status").textContent=msg;$("status").className=error?"notice error":"notice";$("status").hidden=!msg;};
 let page=0,busy=false;
 const run=async fn=>{if(busy)return;busy=true;root.classList.add("is-loading");$("reload").disabled=true;status("");try{await fn();}catch(e){status(e.message||"Unable to complete request.",true);}finally{busy=false;root.classList.remove("is-loading");$("reload").disabled=false;}};
@@ -27,8 +27,45 @@ await enter(access);
 }
 async function enter(access){
 if(access.passwordRequired){await client.auth.signOut({scope:"local"});show("login");$("logout").hidden=true;status("Sign in with your owner email and password.");return;}
-show("dashboard");await load();
+if(access.mfaRequired){await showOwnerChallenge();return;}
+show("dashboard");renderOwnerSecurity(access);await load();
 }
+let pendingFactor=null;
+function mfaCode(id){const code=$(id).value.trim();if(!/^[0-9]{6}$/.test(code))throw Error("Enter a six-digit verification code.");return code;}
+function renderOwnerSecurity(a){
+ $("ownerMfaState").textContent=a.mfaEnrolled?"Two-step verification enabled / द्विस्तरीय पडताळणी सक्रिय":"Two-step verification not enrolled / सेटअप बाकी";
+ $("ownerSessionCount").textContent=Number.isSafeInteger(a.sessionCount)?"Owner sessions in Auth: "+a.sessionCount+" (includes this session)":"Owner session count unavailable";
+ $("ownerRevokeOthers").disabled=!Number.isSafeInteger(a.sessionCount)||a.sessionCount<=1;
+}
+async function showOwnerChallenge(){
+ show("mfaChallenge");$("mfaLoginCode").value="";
+ const factors=err(await client.auth.mfa.listFactors()).totp||[];
+ const select=$("mfaFactorSelect");select.replaceChildren();
+ for(const f of factors){const option=document.createElement("option");option.value=f.id;option.textContent=f.friendly_name||"Authenticator";select.append(option);}
+ if(!factors.length)throw Error("No available authenticator. Contact the project owner for account recovery.");
+ $("mfaLoginCode").focus();
+}
+$("mfaChallengeForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{const factorId=$("mfaFactorSelect").value;if(!factorId)throw Error("Choose an authenticator.");err(await client.auth.mfa.challengeAndVerify({factorId,code:mfaCode("mfaLoginCode")}));$("mfaLoginCode").value="";await transition();});});
+function clearEnrollment(){pendingFactor=null;$("mfaSecret").textContent="";$("mfaQr").removeAttribute("src");$("mfaQr").hidden=true;$("mfaEnrollCode").value="";$("mfaEnrollPane").hidden=true;$("mfaEnrollStart").disabled=false;}
+async function refreshOwnerSecurity(){const a=await api("access");if(a.passwordRequired||a.mfaRequired){await transition();return;}renderOwnerSecurity(a);}
+$("securityRefresh").addEventListener("click",()=>run(refreshOwnerSecurity));
+$("mfaEnrollStart").addEventListener("click",()=>run(async()=>{
+ if(pendingFactor)return;
+ if(!await confirmModal("Set up an owner authenticator? After verification it will be required when signing in. Keep access to your authenticator."))return;
+ const f=err(await client.auth.mfa.enroll({factorType:"totp",friendlyName:"AdvPro owner "+new Date().toISOString().slice(0,16)}));
+ pendingFactor=f.id;$("mfaSecret").textContent=f.totp.secret;const qr=f.totp.qr_code;
+ if(typeof qr==="string"&&qr.startsWith("data:image/svg+xml")){$("mfaQr").src=qr;$("mfaQr").hidden=false;}
+ $("mfaEnrollPane").hidden=false;$("mfaEnrollStart").disabled=true;$("mfaEnrollCode").focus();
+}));
+$("mfaEnrollForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{
+ if(!pendingFactor)throw Error("Start authenticator setup first.");
+ err(await client.auth.mfa.challengeAndVerify({factorId:pendingFactor,code:mfaCode("mfaEnrollCode")}));clearEnrollment();await refreshOwnerSecurity();status("Owner two-step verification enabled.");
+});});
+$("mfaCancel").addEventListener("click",()=>run(async()=>{if(pendingFactor)err(await client.auth.mfa.unenroll({factorId:pendingFactor}));clearEnrollment();}));
+$("ownerRevokeOthers").addEventListener("click",()=>run(async()=>{
+ if(!await confirmModal("Sign out every other owner session? This keeps your current session. Other browsers must sign in again."))return;
+ err(await client.auth.signOut({scope:"others"}));await refreshOwnerSecurity();status("Other owner sessions signed out.");
+}));
 $("loginForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{err(await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value}));$("password").value="";await transition();});});
 $("reset").addEventListener("click",()=>run(async()=>{const email=$("email").value.trim();if(!email||!$("email").checkValidity())throw Error("Enter your owner email address first.");err(await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/admin.html"}));status("If this owner account can receive email, a password reset link will be sent. Check your inbox and spam folder.");}));
 $("setPasswordForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{if($("newPassword").value!==$("confirmPassword").value)throw Error("Passwords do not match.");if(new TextEncoder().encode($("newPassword").value).length>72)throw Error("Password is too long.");err(await client.auth.updateUser({password:$("newPassword").value}));$("newPassword").value=$("confirmPassword").value="";await client.auth.signOut({scope:"local"});location.replace("/admin.html");});});
@@ -134,7 +171,7 @@ const enterpriseModules=[
 ["Accounts","User Management","Account search, profile, block and unblock.","accounts","connected"],
 ["Accounts","Law Firm Management","Firm-specific administrative controls.","","planned"],
 ["Accounts","Role & Permissions","Separate owner-only access; granular roles not connected.","security","provider"],
-["Accounts","Session Management","Verified-session aggregate, not individual device control.","analytics","connected"],
+["Accounts","Session Management","Owner session count and sign out other sessions; public session aggregate remains in Analytics.","security","connected"],
 ["Accounts","User Verification","Account status review; manual verification not connected.","accounts","provider"],
 ["Finance","Revenue & Billing","Existing Razorpay readiness and billing controls.","billing","connected"],
 ["Finance","Subscription Control","Existing trial and billing activation controls.","billing","connected"],
@@ -159,7 +196,7 @@ const enterpriseModules=[
 ["Growth","Feedback & Reviews","Existing support requests; dedicated reviews not connected.","support","provider"],
 ["Growth","Content Management","Public announcement publishing.","notices","connected"],
 ["Growth","Growth Analytics","Actual registration and account activity.","analytics","connected"],
-["Infrastructure","Security & Compliance","Owner access and management audit.","security","connected"],
+["Infrastructure","Security & Compliance","Owner session validation, optional authenticator and management audit.","security","connected"],
 ["Infrastructure","System Monitoring","Render and Supabase dashboard links.","security","provider"],
 ["Infrastructure","Backup & Recovery","Provider backup status; no restore action.","security","provider"],
 ["Infrastructure","Feature Control","Existing registration/support switches; other flags not connected.","app","connected"],

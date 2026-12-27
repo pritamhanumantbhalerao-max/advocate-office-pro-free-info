@@ -21,8 +21,12 @@ const chunk=token.split(".")[1];const c=JSON.parse(atob(chunk.replace(/-/g,"+").
 const text=await req.text();if(text.length>4000)return out(413,{error:"Request too large."});
 const b=JSON.parse(text);if(!b||typeof b!=="object")return out(400,{error:"Invalid request."});
 const passwordLogin=Array.isArray(c.amr)&&c.amr.some((m:any)=>m.method==="password");
-if(b.action==="access")return out(200,{owner:true,mfaRequired:false,passwordRequired:!passwordLogin});
+const guard=await admin.rpc("aop_owner_session_security",{p_user:actor,p_session:uuid(c.session_id)?c.session_id:null,p_aal:typeof c.aal==="string"?c.aal:"aal1"});
+if(guard.error)return out(503,{error:"Owner session verification unavailable."});
+if(!guard.data?.active)return out(401,{error:"Owner session expired or revoked. Sign in again."});
+if(b.action==="access")return out(200,{owner:true,mfaRequired:guard.data.mfaRequired===true,mfaEnrolled:guard.data.mfaEnrolled===true,sessionCount:guard.data.sessionCount,passwordRequired:!passwordLogin});
 if(!passwordLogin)return out(403,{error:"Sign in with your owner email and password."});
+if(guard.data.mfaRequired)return out(403,{error:"Owner two-step verification required."});
 if(b.action==="ad_snapshot"){const r=await admin.from("aop_ad_report_snapshot").select("*").order("source");if(r.error)return out(503,{error:"Advertising report snapshot unavailable."});return out(200,{reports:r.data});}
 
 const tidy=(v:unknown,max:number)=>typeof v==="string"&&v.trim().length<=max?v.trim():null;
