@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const s=readFileSync(new URL('../supabase/functions/automatic-court-sync/index.ts',import.meta.url),'utf8');
+const f=new Function(s.slice(s.indexOf('function validDate'),s.indexOf('const jobPath'))+';return confirmedDate;')();
+const cnr='MHXX010000012026',day='2026-12-27';
+const row=(caseStatus,nextHearingDate,id=cnr)=>({courtCaseData:{cnr:id,caseStatus,nextHearingDate}});
+assert.equal(f(row('PENDING','2027-01-02'),cnr,day),'2027-01-02');
+assert.equal(f(row('DISPOSED','2027-01-02'),cnr,day),null);
+assert.equal(f(row('PENDING','2027-01-02','OTHER'),cnr,day),null);
+assert.equal(f(row('PENDING',day),cnr,day),null);
+assert.equal(f(row('PENDING','2027-02-30'),cnr,day),null);
+assert.equal(f({},cnr,day),null);
+console.log('6 court date validation checks passed');
