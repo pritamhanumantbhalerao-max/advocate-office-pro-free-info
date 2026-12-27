@@ -543,6 +543,7 @@ function caseCard(x,day){
  const meta=caseElem('div','case-meta');meta.append(caseField('Court / न्यायालय',x.establishment_name),caseField(disposed?'Result / निकाल':'Stage / टप्पा',disposed?x.disp_name:x.purpose_name));
  const verified=Number.isFinite(Date.parse(x.verifiedAt)),checked=caseElem('div','case-verify',verified?'Manually verified: '+new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(new Date(x.verifiedAt))+(caseNeedsVerification(x)?' · verify again':''):'Not manually verified');
  const actions=caseElem('div','case-actions');actions.append(caseButton(writable?'Details / Edit':'Details','gold',()=>editLocalCase(x)),caseButton('Check eCourts','light',()=>caseOfficial(x)));
+ if(x.cino&&window.AOPLegalTools?.openFile&&cloud.permission==='owner')actions.append(caseButton('Case file / केस फाईल','light',()=>window.AOPLegalTools.openFile(x)));
  const billing=caseElem('details','case-billing'),summary=caseElem('summary','','Create fee invoice');
  billing.append(summary,caseBillingPicker(x));card.append(head,caseRepresentation(x),timing,meta,checked,v6CaseTimeline(x),actions,billing);return card;
 }

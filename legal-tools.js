@@ -35,8 +35,102 @@ const templates={
  "Other":"[Document title]\n\n[Court, authority or recipient]\n[Case / reference]\n\n[Material facts]\n[Grounds]\n[Relief / request]\n[Date, place and signature]"
 };
 let ctx,active="",busy=false,search="",selectedPrep="",editor=null;
+const linked={...ref,required:true};
+const hearing=f("date","Date / दिनांक","date",true);
+const memo=(key,label,required=false)=>f(key,label,"textarea",required,{max:4000});
+const registers={
+ witness:["Witness","साक्षीदार",[title,linked,f("number","Witness no. (PW / DW)"),f("contact","Contact & address"),f("summons","Summons reference"),f("date","Evidence date","date"),status(["Proposed","Summoned","Examined","Discharged"]),note]],
+ cross:["Cross examination","उलटतपासणी",[title,linked,hearing,f("witness","Witness name / number","text",true),memo("questions","Questions / प्रश्न",true),memo("answers","Answers"),memo("contradictions","Contradictions & exhibit references"),note]],
+ roz:["Roznama","रोजनामा",[title,linked,hearing,memo("proceedings","Proceedings / कामकाज",true),memo("order","Order / आदेश"),f("next","Next date (record only)","date"),note]],
+ copies:["Certified copy","प्रमाणित प्रत",[title,linked,f("application","Application no.","text",true),hearing,f("ready","Ready date","date"),f("collected","Collection date","date"),status(["Applied","Ready","Collected"]),note]],
+ property:["Title search","मालकी हक्क शोध",[title,ref,f("gat","Survey / Gat no.","text",true),f("place","Village, Taluka, District"),f("period","Search period"),memo("chain","Ownership history with deed references",true),memo("charges","Encumbrances and missing records"),memo("opinion","Advocate’s opinion for review"),note]]
+};
+for(const [id,[label,mr,fields]] of Object.entries(registers)){
+ modules.push({id,name:label,mr,desc:mr});
+ configs[id]={label,fields,sort:"date",newest:true,intro:mr+" · "+({roz:"Office notes only. Update the calendar separately in Case Details.",property:"Record your document checks. No registry lookup or automated title certification.",cross:"Private preparation notes. Never included in client drafts."}[id]||"Private office register.")};
+}
+modules.push({id:"casefile",name:"Case file / केस फाईल"},{id:"conflicts",name:"Conflict check / हितसंबंध तपासणी"});
+let fileRef="",section="";
+function conflictView(host){
+ host.append(heading("Conflict check / हितसंबंध तपासणी","Search current office records only. Review possible matches manually, including spelling variations. An empty result does not establish clearance."));
+ const q=E("input"),results=E("div","legal-record-list"),bar=E("div","legal-toolbar");
+ q.type="search";q.placeholder="Client or opposite party";q.setAttribute("aria-label",q.placeholder);
+ bar.append(q);host.append(bar,results);
+ q.oninput=()=>{
+  results.replaceChildren();const api=window.AOPCaseSearch,term=api.normalize(q.value);
+  if(!term)return;
+  const match=(name,source)=>{if(api.normalize(name).includes(term))results.append(E("div","legal-record",name+" · "+source))};
+  for(const c of ctx.getData().clients)match(c.name,"Client");
+  for(const c of cases())for(const side of ["p","r"])for(const name of api.partyNames(c,side))
+   match(name,(side==="p"?"Petitioner":"Respondent")+" · "+c.cino+" · "+(c.representedRole||"Side unrecorded"));
+  if(!results.childElementCount)appendEmpty(results,"No matching name in saved records.");
+ };
+}
+const fileKeys=["evidence","witness","cross","roz","copies","draft","property","diary","notice"];
+function caseFinance(host){
+ host.append(heading("Case profit & loss / जमा खर्च","Select this case’s invoices and direct costs for a cash basis report. Selection is temporary. Transfers, contributions and separate receipts are excluded to prevent double counting."));
+ const summary=E("div","legal-record"),list=E("div","legal-record-list"),selected=[];
+ host.append(summary,list);
+ const amount=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);
+ function refresh(){
+  let paid=0,due=0,cost=0;
+  for(const r of selected)if(r.box.checked){paid+=r.paid;due+=r.due;cost+=r.cost}
+  summary.replaceChildren();
+  for(const [label,total] of [["Received",paid],["Outstanding",due],["Direct expenses",cost],["Net cash income",paid-cost]])summary.append(E("p","",label+" · "+amount(total)));
+ }
+ function add(label,paid,due,cost){
+  const box=E("input"),row=E("label","legal-record");box.type="checkbox";box.onchange=refresh;
+  selected.push({box,paid,due,cost});row.append(box,E("span","",label));list.append(row)
+ }
+ const cents=n=>Math.round(Number(n||0)*100);
+ for(const x of ctx.getData().invoices)add([x.number,x.client,x.caseNo,x.court,x.date,amount(cents(x.received))].filter(Boolean).join(" · "),cents(x.received),cents(x.due),0);
+ for(const x of ctx.getData().officeExpenses)add(["Expense",x.date,x.description,amount(cents(x.amount))].join(" · "),0,0,cents(x.amount));
+ if(!selected.length)appendEmpty(list,"No invoices or expenses.");refresh();
+}
+
+function fileView(host){
+ const c=caseForRef(fileRef);
+ if(!c||cases().filter(x=>String(x.cino).toUpperCase()===fileRef.toUpperCase()).length!==1){appendEmpty(host,"Open a saved case from My Cases.");return}
+ host.append(heading(partyDisplay(c),[c.cino,c.establishment_name,c.purpose_name].filter(Boolean).join(" · ")));
+ const nav=E("div","legal-actions");host.append(nav);
+ function tab(id,label){
+  const b=B(label,async()=>{if(section===id||!await canLeave())return;section=id;search="";renderView()},section===id?"gold":"light");
+  b.setAttribute("aria-pressed",String(section===id));nav.append(b)
+ }
+ tab("","Summary / सारांश");tab("docs","Documents");tab("finance","Profit & loss");
+ for(const key of fileKeys)tab(key,modules.find(m=>m.id===key).name+" ("+linkedRows(key).length+")");
+ if(section==="finance"){caseFinance(host);return}
+ if(section==="docs"){window.AOPCaseDocuments.mount(host,c,()=>ctx.canSave()&&!busy);return}
+ if(section){genericView(host,section);return}
+ host.append(B("Scan / OCR / PDF",()=>ctx.showTab("documentStudio")));
+ const history=v6CaseTimeline(c);history.open=true;host.append(history);
+ const events=[];
+ for(const key of fileKeys)for(const r of linkedRows(key)){
+  const day=r.date||String(r.updatedAt||"").slice(0,10);
+  if(validDay(day))events.push({day,key,r})
+ }
+ host.append(heading("File timeline / घटनाक्रम","Register dates or last edit date. Private examination text stays in the register."));
+ for(const {day,key,r} of events.sort((a,b)=>b.day.localeCompare(a.day))){
+  const item=E("div","legal-record");item.append(E("small","legal-muted",dateLabel(day)+" · "+configs[key].label+(r.date?"":" · edited")),E("strong","",key==="cross"?"Private notes":r.title));host.append(item)
+ }
+}
+function linkedRows(key){return rows(key).filter(r=>String(r.caseRef||"").toUpperCase()===fileRef.toUpperCase())}
+function visibleRows(key){return active==="casefile"?linkedRows(key):rows(key)}
+function autofill(inputs){
+ const c=caseForRef(inputs.caseRef.legalReference());
+ if(!c){message("Choose a saved case before filling a draft.",true);return}
+ const kind=inputs.kind.value,side=c.representedRole,client=(c.representedPartyNames||[]).join?.(", ")||c.representedPartyName||"[Confirm client]";
+ const intro=[kind.toUpperCase()+" — DRAFT FOR ADVOCATE REVIEW",c.establishment_name||"[Court]",window.AOPCaseSearch.number(c),c.cino,partyDisplay(c),"Representing: "+(side||"[Confirm side]"),"Client: "+client,"Advocate: "+(ctx.getData().settings.name||"[Advocate]")];
+ const body={
+ "Legal notice":"To: [Verify recipient and address]\nSubject: [Subject]\n\nOn instructions from my client, I give notice as follows.\n1. [Facts and dates]\n2. [Obligation and breach]\n3. [Demand and verified time for compliance]\n\n[Date, place and signature]",
+ "Affidavit":"I, [deponent, age, occupation and address], solemnly affirm as follows.\n1. [Capacity and personal knowledge]\n2. [Facts and sources of information]\n\nVerification: [Identify paragraphs verified from knowledge or records.]\n[Place, date, deponent and attestation]",
+ "Vakalatnama":"I/We, [confirm appointing parties], appoint the advocate identified above to appear for me/us in this matter, subject to [verified authority and prescribed court form].\n\n[Scope and limitations]\n[Date and party signatures]\n[Advocate acceptance and enrolment details]"
+ }[kind]||templates[kind]||templates.Other;
+ inputs.body.value=[...intro,"",body].join("\n");inputs.body.dispatchEvent(new Event("input",{bubbles:true}))
+}
+
 const draftSessionRecovery=new Map();
-const draftKey=record=>record?.id||"new";
+const draftKey=record=>record?.id||(active==="casefile"?"new:"+fileRef:"new");
 function draftRecovery(key){const cloud=ctx.getData().legalDraftRecoveryV1;return draftSessionRecovery.get(key)||(cloud?.recordKey===key&&cloud?.values&&typeof cloud.values==="object"?cloud:null)}
 function rememberDraft(key,values){const snapshot={recordKey:key,updatedAt:new Date().toISOString(),values};draftSessionRecovery.set(key,snapshot);while(draftSessionRecovery.size>6)draftSessionRecovery.delete(draftSessionRecovery.keys().next().value);return snapshot}
 function switchEditor(host,key,config,record=null){if(busy)return;if(!editor){editForm(host,key,config,record);return}const target=editor;window.AOPDialog.confirm(T("Close this form without saving?")).then(yes=>{if(yes&&!busy&&editor===target){target.remove();editor=null;editForm(host,key,config,record)}})}
@@ -56,15 +150,20 @@ function root(){const d=ctx.getData().legalWorkspaceV1;if(d===undefined)return {
 function rows(key){const v=root()[key];if(v===undefined)return [];if(!Array.isArray(v)||v.some(x=>!x||typeof x!=="object"||Array.isArray(x)||typeof x.id!=="string"))throw Error("Saved "+key+" records are invalid. Export a backup before editing.");return v}
 function message(s,err=false){const target=$("legalStatus");if(target){target.textContent=T(s);target.classList.toggle("legal-error",err)}}
 async function update(key,fn){
- if(!ctx.canWrite||!ctx.canSave()){message("Read-only or cloud save unavailable. Export Backup before reloading.",true);return false}
+ if(!ctx.canWrite||!ctx.canSave()||(registers[key]&&window.cloud?.permission!=="owner")){message("Read-only or cloud save unavailable. Export Backup before reloading.",true);return false}
  if(busy)return false;busy=true;
  try{const data=ctx.getData(),old=root(),next=fn(rows(key).slice());if(!Array.isArray(next)||next.length>250)throw Error("Limit of 250 records per tool. Export a backup before reorganizing.");
- data.legalWorkspaceV1={...old,[key]:next};if(!await ctx.persist()){message("Cloud save failed. Changes remain in this session; export Backup before reloading.",true);return false}message("Saved to your private office.");return true;
+ if(registers[key]){
+ const log=Array.isArray(old.p3Changes)?old.p3Changes.slice(-99):[];
+ const before=rows(key),change=next.find(r=>!before.includes(r))||before.find(r=>!next.includes(r));
+ if(change)log.push({at:new Date().toISOString(),id:change.id,key,action:next.length>before.length?"add":next.length<before.length?"delete":"edit"});
+ data.legalWorkspaceV1={...old,p3Changes:log,[key]:next};
+ }else data.legalWorkspaceV1={...old,[key]:next};if(!await ctx.persist()){message("Cloud save failed. Changes remain in this session; export Backup before reloading.",true);return false}message("Saved to your private office.");return true;
  }catch(e){message(e.message||"Unable to save.",true);return false}finally{busy=false}
 }
 function download(name,body,type="text/plain;charset=utf-8"){const u=URL.createObjectURL(new Blob([body],{type})),a=E("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function csvEncode(x){return '"'+String(x??"").replace(/^[\s]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"'}
-function exportRecords(key,config){const data=[config.fields.map(x=>x.label),...rows(key).map(r=>config.fields.map(x=>r[x.key]??""))];download("legal-"+key+".csv","\uFEFF"+data.map(r=>r.map(csvEncode).join(",")).join("\r\n"),"text/csv;charset=utf-8")}
+function exportRecords(key,config){const data=[config.fields.map(x=>x.label),...visibleRows(key).map(r=>config.fields.map(x=>r[x.key]??""))];download("legal-"+key+".csv","\uFEFF"+data.map(r=>r.map(csvEncode).join(",")).join("\r\n"),"text/csv;charset=utf-8")}
 function createField(spec,value,formId){
  const wrap=E("div","legal-field"),label=L("label","",spec.label),el=E(spec.type==="textarea"?"textarea":spec.type==="select"?"select":"input");el.id=formId+"-"+spec.key;label.htmlFor=el.id;
  if(spec.type==="select"){for(const v of spec.options){const o=L("option","",v);o.value=v;el.append(o)}}else if(spec.type!=="textarea"){el.type=spec.type==="case"?"text":spec.type}
@@ -102,6 +201,14 @@ function appendEmpty(host,txt){host.append(L("div","legal-empty",txt))}
 function editForm(host,key,config,record=null){
  if(!ctx.canWrite)return;const form=E("form","legal-editor"),titleEl=L("h3","",record?"Edit "+config.label:"New "+config.label);form.append(titleEl);
  const fields=E("div","legal-form-grid"),inputs={};for(const spec of config.fields){const def=record?.[spec.key]??(spec.key==="date"&&["diary","planner","appointment"].includes(key)?ctx.today():""),field=createField(spec,def,"legalEdit");fields.append(field.wrap);inputs[spec.key]=field.el}form.append(fields);
+ if(active==="casefile"&&inputs.caseRef){
+  inputs.caseRef.value=referenceDisplay(fileRef);inputs.caseRef.readOnly=true;
+  inputs.caseRef.onfocus=null;inputs.caseRef.legalReference=()=>fileRef;
+  inputs.caseRef.parentElement.querySelector(".case-picker-help").hidden=true;
+ }
+ if(key==="draft")form.append(B("Auto-fill from case / माहिती भरा",async()=>{
+  if(!inputs.body.value.trim()||await window.AOPDialog.confirm("Replace draft text with case details and a fresh outline?"))autofill(inputs)
+ }));
  if(key==="draft"){const b=B("Use selected outline",async()=>{if(inputs.body.value.trim()&&!await window.AOPDialog.confirm("Replace the current draft text with the selected outline?"))return;inputs.body.value=templates[inputs.kind.value]||templates.Other;inputs.body.dispatchEvent(new Event("input",{bubbles:true}))});form.append(b)}
  let autosaveTimer=0,autoCloud=false,draftRecordKey=key==="draft"?draftKey(record):null;
  if(key==="draft"){
@@ -119,7 +226,10 @@ function editForm(host,key,config,record=null){
    form.append(panel);
  }
  const buttons=E("div","legal-actions"),submit=L("button","btn gold","Save "+config.label);submit.type="submit";buttons.append(submit,B("Cancel",()=>{clearTimeout(autosaveTimer);form.remove();editor=null}));form.append(buttons);editor=form;
- form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity()||busy)return;const next={id:record?.id||uid(),updatedAt:new Date().toISOString()};for(const spec of config.fields){const input=inputs[spec.key],v=spec.type==="case"&&input.legalReference?input.legalReference():input.value.trim();if(spec.required&&!v){message("Complete "+spec.label,true);return}next[spec.key]=v.slice(0,spec.max||6000)}
+ form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity()||busy)return;const next={...record,id:record?.id||uid(),updatedAt:new Date().toISOString()};for(const spec of config.fields){const input=inputs[spec.key],v=spec.type==="case"&&input.legalReference?input.legalReference():input.value.trim();if(spec.required&&!v){message("Complete "+spec.label,true);return}next[spec.key]=v.slice(0,spec.max||6000)}
+ if(registers[key]&&key!=="property"&&!caseForRef(next.caseRef)){message("Select a saved case.",true);return}
+ if(key==="copies"&&((next.ready&&next.ready<next.date)||(next.collected&&next.collected<(next.ready||next.date))||(next.status==="Collected"&&!next.collected)||(next.status==="Ready"&&!next.ready))){message("Check certified copy dates and status.",true);return}
+ if(key==="roz"&&next.next&&next.next<next.date){message("Next date cannot precede proceedings.",true);return}
  clearTimeout(autosaveTimer);autoCloud=false;submit.disabled=true;const data=ctx.getData(),oldRecovery=data.legalDraftRecoveryV1,clearRecovery=key==="draft"&&oldRecovery?.recordKey===draftRecordKey;if(clearRecovery)delete data.legalDraftRecoveryV1;
  const ok=await update(key,list=>record?list.map(x=>x.id===record.id?next:x):[next,...list]);submit.disabled=false;if(ok){if(key==="draft")draftSessionRecovery.delete(draftRecordKey);form.remove();editor=null;renderView()}else if(clearRecovery)data.legalDraftRecoveryV1=oldRecovery;};
  host.prepend(form);form.scrollIntoView({block:"nearest",behavior:"smooth"});inputs[config.fields[0].key].focus();
@@ -224,16 +334,22 @@ function recordCard(key,config,record){
  const details=E("div","legal-record-grid");
  for(const spec of config.fields){if(["title","status"].includes(spec.key)||!record[spec.key])continue;const item=E("div");item.append(L("small","",spec.label),E("span","",spec.type==="date"?dateLabel(record[spec.key]):spec.type==="case"?referenceDisplay(record[spec.key]).slice(0,430):String(record[spec.key]).slice(0,spec.type==="textarea"?180:300)+(spec.type==="textarea"&&String(record[spec.key]).length>180?"…":"")));details.append(item)}
  card.append(details);if(key==="notice")card.append(receiptPanel(record));const actions=E("div","legal-actions");
+ if(key==="property")actions.append(B("Download report",()=>download("title-search.txt",["TITLE SEARCH — FOR ADVOCATE REVIEW",...config.fields.map(f=>f.label+"\n"+(record[f.key]||"—"))].join("\n\n"))));
  if(key==="draft")actions.append(B("Download draft",()=>download("legal-draft-"+record.id+".txt",record.body||"")));
  if(ctx.canWrite){actions.append(B("Edit",()=>switchEditor($("legalEditorHost"),key,config,record)));if(config.complete&&record.status!==config.complete)actions.append(B(config.complete==="Filed"?"Mark filed":config.complete==="Collected"?"Mark collected":config.complete==="Closed"?"Mark closed":"Mark completed",async()=>{if(await update(key,list=>list.map(x=>x.id===record.id?{...x,status:config.complete,updatedAt:new Date().toISOString()}:x)))renderView()}));actions.append(B("Delete",async()=>{if(await window.AOPDialog.confirm("Delete this "+config.label.toLowerCase()+"?\n"+T("Delete this record?"))&&(key!=="notice"||await noticeCanDelete(record))&&await update(key,list=>list.filter(x=>x.id!==record.id)))renderView()},"danger"));}
  if(actions.children.length)card.append(actions);return card;
 }
 function genericView(host,key){
+ if(active!=="casefile"&&["evidence","draft","diary","notice"].includes(key)){
+ const nav=E("div","legal-actions");host.append(nav);
+ for(const id of (key==="draft"?["property","copies"]:["witness","cross","roz","copies","conflicts"]))nav.append(B(modules.find(m=>m.id===id).name,()=>choose(id)));
+ if(key==="evidence")nav.append(B("Scan / OCR / PDF",()=>ctx.showTab("documentStudio")))
+ }
  const config=configs[key];host.append(heading(modules.find(x=>x.id===key).name,config.intro));
  const tools=E("div","legal-toolbar"),q=E("input");q.type="search";q.placeholder="Search by party name or "+config.label.toLowerCase();q.value=search;q.setAttribute("aria-label",q.placeholder);
  if(ctx.canWrite)tools.append(B("+ New "+config.label,()=>switchEditor($("legalEditorHost"),key,config),"gold"));tools.append(q,B("Export CSV",()=>exportRecords(key,config)));host.append(tools);
  const formHost=E("div");formHost.id="legalEditorHost";host.append(formHost);const list=E("div","legal-record-list");host.append(list);
- function refresh(){const raw=rows(key),term=q.value.toLowerCase().trim();search=q.value;const data=raw.filter(r=>!term||config.fields.some(f=>String(r[f.key]??"").toLowerCase().includes(term)||(f.type==="case"&&caseForRef(r[f.key])&&(window.AOPCaseSearch?.score(caseForRef(r[f.key]),q.value,"all")||0)>0)));data.sort((a,b)=>config.sort?(String(a[config.sort]||"9999").localeCompare(String(b[config.sort]||"9999"))*(config.newest?-1:1)):String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));list.replaceChildren();if(!data.length)appendEmpty(list,raw.length?"No matching records.":"No "+config.label.toLowerCase()+" records yet.");for(const r of data)list.append(recordCard(key,config,r))}
+ function refresh(){const raw=visibleRows(key),term=q.value.toLowerCase().trim();search=q.value;const data=raw.filter(r=>!term||config.fields.some(f=>String(r[f.key]??"").toLowerCase().includes(term)||(f.type==="case"&&caseForRef(r[f.key])&&(window.AOPCaseSearch?.score(caseForRef(r[f.key]),q.value,"all")||0)>0)));data.sort((a,b)=>config.sort?(String(a[config.sort]||"9999").localeCompare(String(b[config.sort]||"9999"))*(config.newest?-1:1)):String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));list.replaceChildren();if(!data.length)appendEmpty(list,raw.length?"No matching records.":"No "+config.label.toLowerCase()+" records yet.");for(const r of data)list.append(recordCard(key,config,r))}
  q.oninput=refresh;refresh();
 }
 const standardTasks=["Vakalatnama / authority","Client documents","Evidence and exhibit list","Pleadings / application","Arguments and hearing preparation"];
@@ -274,14 +390,14 @@ function calcView(host){
 }
 function renderView(){
  if(!ctx)return;const host=$("legalToolContent"),catalog=$("legalCatalog");if(!host||!catalog)return;editor=null;const direct=!!$("homeLegalGrid");catalog.hidden=direct||!!active;host.hidden=!active;host.replaceChildren();if($("legalBack"))$("legalBack").hidden=direct||!active;const current=modules.find(x=>x.id===active);const toolLabel=current?current.name:"All tools";$("legalSelected").textContent=toolLabel;$("legalSelected").dataset.aopUi=toolLabel;window.AOPL10n?.mark($("legalSelected"),toolLabel);
- try{if(!active){if(!direct)renderCatalog();return}if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
+ try{if((registers[active]||["casefile","conflicts"].includes(active))&&window.cloud?.permission!=="owner"){appendEmpty(host,"Office owner access required.");return}if(!active){if(!direct)renderCatalog();return}if(active==="casefile")fileView(host);else if(active==="conflicts")conflictView(host);else if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
  catch(e){host.append(E("div","legal-empty",e.message||"Unable to load this tool."));message("Please export a backup before changing invalid data.",true)}
 }
 function hasTool(id){return modules.some(x=>x.id===id)}
 function dismissEditor(){if(busy)return true;if(!editor)return false;const target=editor;window.AOPDialog.confirm(T("Close this form without saving?")).then(yes=>{if(yes&&!busy&&editor===target){target.remove();editor=null}});return true}
 function canLeave(){if(busy){message("Saving… please wait.");return false}if(!editor)return true;const target=editor;return window.AOPDialog.confirm(T("Leave without saving?")).then(yes=>yes&&!busy&&editor===target)}
 function choose(id){if(!hasTool(id))id="";if(ctx.navigateTool){ctx.navigateTool(id);return}const allowed=canLeave();if(allowed&&typeof allowed.then==="function")allowed.then(yes=>{if(yes)setTool(id)});else if(allowed)setTool(id)}
-function setTool(id){active=hasTool(id)?id:"";search="";message("");renderView()}
+function setTool(id){section="";active=hasTool(id)?id:"";search="";message("");renderView()}
 function renderCatalog(){const catalog=$("legalCatalog");catalog.replaceChildren();for(const [label,group] of [["Smart legal gadgets",modules.slice(0,5)],["Professional tools",modules.slice(5)]]){catalog.append(L("h3","",label));const grid=E("div","legal-catalog-grid");for(const m of group){const b=E("button","legal-tile");b.type="button";b.onclick=()=>choose(m.id);const label=E("div");label.append(L("strong","",m.name),L("small","",m.desc));b.append(label,E("span","legal-arrow","›"));grid.append(b)}catalog.append(grid)}}
 function start(options){
  if(ctx||!$("legalWorkspace"))return;ctx=options;
@@ -291,7 +407,7 @@ function start(options){
  if(grid)for(const b of grid.querySelectorAll("[data-legal-tool]")){const id=b.dataset.legalTool;if(hasTool(id))b.onclick=()=>choose(id);else b.disabled=true}
  renderView();
 }
-window.AOPLegalTools={start,render:renderView,setTool,hasTool,dismissEditor,canLeave,newRecord};
+window.AOPLegalTools={openFile(c){fileRef=String(c.cino);choose("casefile")},start,render:renderView,setTool,hasTool,dismissEditor,canLeave,newRecord};
 })();
 
 
