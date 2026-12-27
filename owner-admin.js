@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const root=document.documentElement;
 function theme(mode){root.dataset.theme=mode;const label=mode==="dark"?"Light mode":"Dark mode";$("themeToggle").textContent=label;$("themeToggle").dataset.aopUi=label;window.AOPL10n?.mark($("themeToggle"),label);$("themeToggle").setAttribute("aria-pressed",String(mode==="light"));try{localStorage.setItem("advpro-admin-theme",mode)}catch{}}
-let savedTheme="dark";try{if(localStorage.getItem("advpro-admin-theme")==="light")savedTheme="light"}catch{}theme(savedTheme);$("themeToggle").addEventListener("click",()=>theme(root.dataset.theme==="dark"?"light":"dark"));
+let savedTheme="light";try{if(localStorage.getItem("advpro-admin-theme")==="dark")savedTheme="dark"}catch{}theme(savedTheme);$("themeToggle").addEventListener("click",()=>theme(root.dataset.theme==="dark"?"light":"dark"));
 const confirmModal=message=>new Promise(resolve=>{const d=$("confirmDialog");if(d.open||typeof d.showModal!=="function"){resolve(false);return;}$("confirmMessage").textContent=message.includes("Blocking revokes office access; records are retained.")?message+"\n"+(window.AOPL10n?.text("Blocking revokes office access; records are retained.")||""):message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal();});
 const url="https://bucwzyettrqfudcmmzlt.supabase.co",key="sb_publishable_ZY1D0FpfdxTaQX6xSM-_FA_3cdYgi42";
 const initialType=new URLSearchParams(location.hash.slice(1)).get("type");
@@ -123,5 +123,79 @@ $("ticketFilter").addEventListener("change",()=>run(async()=>{ticketPage=0;await
 async function loadPush(){const d=await pushApi("overview");val("pushCount",d.devices);$("pushSend").disabled=!d.devices||d.devices>d.limit;const list=$("pushHistory");list.replaceChildren();for(const x of d.dispatches)list.append(node("li",date(x.requested_at)+" · "+x.state+" · provider accepted "+x.accepted+" · failed "+x.failed+" · expired "+x.expired));if(!d.dispatches.length)list.append(node("li","No broadcasts yet."));}
 $("pushReload").addEventListener("click",()=>run(loadPush));
 $("pushSend").addEventListener("click",async()=>{if(!await confirmModal("Send one general platform-update notification to eligible opted-in browsers? Only one broadcast per India calendar day."))return;run(async()=>{const d=await pushApi("send");await loadPush();val("pushReport","Provider accepted "+d.accepted+" · Failed "+d.failed+" · Expired "+d.expired+". Acceptance does not confirm display on a device.");});});
-async function loadAds(){const d=await api("ad_snapshot");const root=$("adSnapshots");root.replaceChildren();for(const a of d.reports){const card=node("div","","item");card.append(node("strong",(a.source==="admob"?"AdMob":"AdSense")+" · "+a.scope),node("p",a.review_status),node("p","Period: "+a.period+" · Checked "+date(a.checked_at)));if(a.estimated_earnings!==null){card.append(node("p","Estimated earnings: "+new Intl.NumberFormat("en-IN",{style:"currency",currency:a.currency}).format(Number(a.estimated_earnings))),node("p","Ad requests: "+a.requests+" · Impressions: "+a.impressions));}else card.append(node("p","Earnings have not been checked for this site."));root.append(card);}if(!d.reports.length)root.append(node("p","No verified snapshot available."));}run(transition);
+async function loadAds(){const d=await api("ad_snapshot");const root=$("adSnapshots");root.replaceChildren();for(const a of d.reports){const card=node("div","","item");card.append(node("strong",(a.source==="admob"?"AdMob":"AdSense")+" · "+a.scope),node("p",a.review_status),node("p","Period: "+a.period+" · Checked "+date(a.checked_at)));if(a.estimated_earnings!==null){card.append(node("p","Estimated earnings: "+new Intl.NumberFormat("en-IN",{style:"currency",currency:a.currency}).format(Number(a.estimated_earnings))),node("p","Ad requests: "+a.requests+" · Impressions: "+a.impressions));}else card.append(node("p","Earnings have not been checked for this site."));root.append(card);}if(!d.reports.length)root.append(node("p","No verified snapshot available."));}
+/* Enterprise directory: connected routes reuse the owner-authorized APIs above. */
+const enterpriseModules=[
+["Accounts","User Management","Account search, profile, block and unblock.","accounts","connected"],
+["Accounts","Law Firm Management","Firm-specific administrative controls.","","planned"],
+["Accounts","Role & Permissions","Separate owner-only access; granular roles not connected.","security","provider"],
+["Accounts","Session Management","Verified-session aggregate, not individual device control.","analytics","connected"],
+["Accounts","User Verification","Account status review; manual verification not connected.","accounts","provider"],
+["Finance","Revenue & Billing","Existing Razorpay readiness and billing controls.","billing","connected"],
+["Finance","Subscription Control","Existing trial and billing activation controls.","billing","connected"],
+["Finance","Invoice Reports","Aggregate commercial invoice reports.","","planned"],
+["Finance","Refund Management","Refund workflow not connected.","","planned"],
+["Finance","Webhook Monitor","Razorpay dashboard link; no live event feed.","billing","provider"],
+["Legal","Court Sync","Dated deployment status and activation blocker.","court","provider"],
+["Legal","Case & Document Hub","Cross-office case statistics not exposed.","","planned"],
+["Legal","Notice Tracker","Office tools deployed; no owner-wide notice data.","","planned"],
+["Legal","Legal Workflow","Cross-office task analytics not exposed.","","planned"],
+["Legal","Document Storage","Provider storage dashboard; no private documents exposed.","security","provider"],
+["Legal","OCR & Scanner","Owner-wide processing statistics.","","planned"],
+["Legal","Legal Tool Control","Individual legal-tool feature flags.","","planned"],
+["Legal","Import & Export","Owner-wide import activity reports.","","planned"],
+["Operations","Automation Center","Dated task ledger, not live job controls.","tasks","provider"],
+["Operations","Live Activity","Recent management audit, not live sessions.","security","connected"],
+["Growth","Marketing & Ads","Verified Google snapshots and provider links.","revenue","connected"],
+["Growth","Communications","Announcements and opted-in push controls.","notices","connected"],
+["Growth","Support Desk","Ticket search, reply and status updates.","support","connected"],
+["Growth","App Release Center","Existing app version and APK link settings.","app","connected"],
+["Growth","Referral Management","Referral program.","","planned"],
+["Growth","Feedback & Reviews","Existing support requests; dedicated reviews not connected.","support","provider"],
+["Growth","Content Management","Public announcement publishing.","notices","connected"],
+["Growth","Growth Analytics","Actual registration and account activity.","analytics","connected"],
+["Infrastructure","Security & Compliance","Owner access and management audit.","security","connected"],
+["Infrastructure","System Monitoring","Render and Supabase dashboard links.","security","provider"],
+["Infrastructure","Backup & Recovery","Provider backup status; no restore action.","security","provider"],
+["Infrastructure","Feature Control","Existing registration/support switches; other flags not connected.","app","connected"],
+["Infrastructure","Master Audit Log","Existing management audit and filters.","security","connected"],
+["Infrastructure","Platform Settings","Existing app and platform settings.","app","connected"],
+["Infrastructure","API Key Management","Provider integration status; keys never exposed.","security","provider"],
+["Infrastructure","Database Monitoring","Supabase provider dashboard.","security","provider"],
+["Infrastructure","Error Center","Render deployment dashboard; no aggregated errors.","security","provider"],
+["Infrastructure","Maintenance Control","Existing maintenance announcement setting.","app","connected"],
+["Infrastructure","Privacy & Consent","Existing opted-in push controls; consent center not connected.","notices","provider"],
+["Infrastructure","Data Export Center","Existing account and overview exports.","overview","connected"],
+["Infrastructure","Admin Team","Granular team roles.","","planned"],
+["Infrastructure","Incident Center","Dedicated incident workflows.","","planned"],
+["Infrastructure","Analytics Reports","Existing registration analytics and overview export.","analytics","connected"],
+["Infrastructure","Service Status Page","Provider dashboards; public status page not connected.","security","provider"]
+];
+const moduleSearch=$("enterpriseSearch"),moduleFilter=$("enterpriseFilter");
+function renderEnterpriseCatalog(){
+ const q=moduleSearch.value.trim().toLowerCase(),f=moduleFilter.value;
+ const subset=enterpriseModules.filter(m=>(f==="all"||m[4]===f)&&m.join(" ").toLowerCase().includes(q));
+ $("enterpriseModuleCount").textContent=subset.length+" of "+enterpriseModules.length+" modules";
+ const container=$("enterpriseCatalog");container.replaceChildren();
+ for(const m of subset){
+  const card=node("article","","enterprise-module");
+  const top=node("div","","enterprise-module-top");
+  top.append(node("span",m[0],"enterprise-category"),node("span",m[4]==="connected"?"Connected":m[4]==="provider"?"Status / provider":"Planned","enterprise-badge "+m[4]));
+  card.append(top,node("h3",m[1]),node("p",m[2]));
+  if(m[3]){const btn=node("button","Open "+(m[4]==="provider"?"status / provider":"controls")+" →","secondary");btn.type="button";btn.addEventListener("click",()=>navigate(m[3]));card.append(btn);}
+  else card.append(node("span","Backend integration required","enterprise-pending"));
+  container.append(card);
+ }
+}
+moduleSearch.addEventListener("input",renderEnterpriseCatalog);moduleFilter.addEventListener("change",renderEnterpriseCatalog);renderEnterpriseCatalog();
+let financeHidden=false;const privacyButton=$("enterprisePrivacy");
+privacyButton.addEventListener("click",()=>{
+ financeHidden=!financeHidden;
+ root.classList.toggle("enterprise-finance-hidden",financeHidden);
+ privacyButton.textContent=financeHidden?"Show financial figures":"Hide financial figures";
+ privacyButton.setAttribute("aria-pressed",String(financeHidden));
+ for(const note of document.querySelectorAll(".enterprise-financial-note"))note.hidden=!financeHidden;
+});
+
+run(transition);
 })();
