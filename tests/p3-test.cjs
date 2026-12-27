@@ -1,7 +1,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 global.window=global;
 class El {
- constructor(tag){Object.assign(this,{tag,children:[],value:"",textContent:"",dataset:{},classList:{add(){},toggle(){}}})}
+ constructor(tag){Object.assign(this,{tag,isConnected:true,style:{},children:[],value:"",textContent:"",dataset:{},classList:{add(){},toggle(){}}})}
  append(...a){for(const x of a){x.parentElement=this;this.children.push(x)}}
  prepend(x){this.children.unshift(x)}
  replaceChildren(...a){this.children=[];this.append(...a)}
@@ -48,6 +48,21 @@ async function add(tab,values={},valid=true){
  await click("Profit & loss");for(const x of h.all().filter(x=>x.type==='checkbox')){x.checked=true;x.onchange()}assert(txt().includes("27,500.00"));
  api.openFile(b);assert(!txt().includes("sample"));await click("Evidence Register");assert(txt().includes("Other File"));
  api.setTool("conflicts");const q=h.all().find(x=>x.type==='search');q.value='अजय';q.oninput();assert(txt().includes("Petitioner"));
+ let shared,removed;
+ cloud.userId="11111111-1111-1111-1111-111111111111";
+ const recipient="22222222-2222-2222-2222-222222222222";
+ const table={
+  select:()=>({order:async()=>({data:shared?[shared]:[]})}),
+  insert:async row=>{assert.deepEqual(Object.keys(row).sort(),["brief","recipient_id"]);shared={...row,owner_id:cloud.userId,id:"brief",expires_at:new Date()};return {}},
+  delete:()=>({eq:(key,id)=>{assert.equal(id,cloud.userId);return {eq:(k,v)=>({select:async()=>{removed=v;return {data:[{}]}}})}}})
+ };
+ global.officeSupabase={from:()=>table};
+ api.setTool("portal");
+ const recipientBox=h.all().find(x=>x.tag==="input"),body=h.all().find(x=>x.tag==="textarea");
+ recipientBox.value=cloud.userId;body.value="Public update";
+ await click("Review and share");assert(!shared);
+ recipientBox.value=recipient;await click("Review and share");assert.equal(shared.brief,"Public update");
+ await click("Revoke");assert.equal(removed,"brief");
  cloud.permission='reader';api.openFile(a);assert(txt().includes("owner access required"));
  console.log("PASS: linked records, drafts, privacy, timeline, date guards, conflict search, finance and owner guard",saves,"fixture saves")
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -49,7 +49,7 @@ for(const [id,[label,mr,fields]] of Object.entries(registers)){
  modules.push({id,name:label,mr,desc:mr});
  configs[id]={label,fields,sort:"date",newest:true,intro:mr+" · "+({roz:"Office notes only. Update the calendar separately in Case Details.",property:"Record your document checks. No registry lookup or automated title certification.",cross:"Private preparation notes. Never included in client drafts."}[id]||"Private office register.")};
 }
-modules.push({id:"casefile",name:"Case file / केस फाईल"},{id:"conflicts",name:"Conflict check / हितसंबंध तपासणी"});
+modules.push({id:"portal",name:"Client portal"},{id:"casefile",name:"Case file / केस फाईल"},{id:"conflicts",name:"Conflict check / हितसंबंध तपासणी"});
 let fileRef="",section="";
 function conflictView(host){
  host.append(heading("Conflict check / हितसंबंध तपासणी","Search current office records only. Review possible matches manually, including spelling variations. An empty result does not establish clearance."));
@@ -67,6 +67,76 @@ function conflictView(host){
  };
 }
 const fileKeys=["evidence","witness","cross","roz","copies","draft","property","diary","notice"];
+async function clientPortal(host){
+ const user=window.cloud.userId,api=()=>window.officeSupabase.from("case_brief_shares");
+ host.append(heading("Client portal / अशील पोर्टल","Both people need a signed-in office account. Give your receiving ID directly to your advocate. Confirm the recipient’s ID independently before sharing. Recipients can copy what they see."));
+ const own=E("p","","My receiving ID · "+user),details=E("details","legal-record"),list=E("div","legal-record-list");
+ own.style.userSelect="text";own.style.overflowWrap="anywhere";
+ details.append(E("summary","","Share a written update / माहिती शेअर करा"));
+ const to=E("input"),body=E("textarea"),state=E("p","legal-muted");
+ state.setAttribute("role","status");
+ for(const [control,label] of [[to,"Recipient ID"],[body,"Text visible to recipient"]]){
+  const wrap=E("label","legal-field",label);wrap.append(control);details.append(wrap);
+  control.autocomplete="off";control.addEventListener("input",()=>{editor=details});
+ }
+ body.rows=6;body.maxLength=2000;to.maxLength=36;
+ const send=B("Review and share for 7 days",async()=>{
+  const recipient_id=to.value.trim().toLowerCase(),brief=body.value.trim();
+  if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(recipient_id)||recipient_id===user||!brief){state.textContent="Enter another account’s ID and a message.";return}
+  if(busy||!ctx.canSave())return;
+  if(!await window.AOPDialog.confirm("Share only the following text with "+recipient_id+" for 7 days?\n\n"+brief))return;
+  if(!host.isConnected||!details.isConnected||busy||!ctx.canSave()||to.value.trim().toLowerCase()!==recipient_id||brief!==body.value.trim())return;
+  busy=true;send.disabled=true;
+  try{
+   const {error}=await api().insert({recipient_id,brief});
+   if(error)throw error;
+   to.value=body.value="";editor=null;details.open=false;state.textContent="Shared.";await refresh()
+  }catch{state.textContent="Share unconfirmed. Check your sent updates before retrying."}
+  finally{busy=false;send.disabled=false}
+ },"gold");
+ details.append(send,B("Discard",()=>{if(!busy){to.value=body.value="";details.open=false;editor=null}}));
+ host.append(own,state);if(ctx.canWrite)host.append(details);host.append(B("Refresh updates",()=>refresh()),list);
+ async function refresh(){
+  list.replaceChildren();
+  try{
+   const {data,error}=await api().select("id,owner_id,recipient_id,brief,created_at,expires_at").order("created_at",{ascending:false});
+   if(error)throw error;
+   if(!data.length)appendEmpty(list,"No shared updates.");
+   for(const row of data){
+    const sent=row.owner_id===user,item=E("article","legal-record");
+    item.style.overflowWrap="anywhere";
+    item.append(E("strong","",sent?"Sent to "+row.recipient_id:"From "+row.owner_id),E("p","",row.brief),E("small","","Access ends "+new Date(row.expires_at).toLocaleString("en-IN")));
+    if(sent)item.append(B("Revoke and delete",async()=>{
+     if(busy||!await window.AOPDialog.confirm("Delete this update and revoke access?"))return;
+     try{const {data,error}=await api().delete().eq("owner_id",user).eq("id",row.id).select("id");if(error||data.length!==1)throw Error();item.remove();state.textContent="Revoked."}catch{state.textContent="Revocation unconfirmed. Refresh and retry."}
+    },"danger"));
+    list.append(item)
+   }
+  }catch{state.textContent="Could not load shared updates."}
+ }
+ await refresh()
+}
+function offlinePanel(host,c){
+ const panel=E("details","legal-record"),pass=E("input"),label=E("label","legal-field","Separate offline passphrase (14+ characters)"),msg=E("p","legal-muted"),link=E("a","btn light","Open offline copy");
+ link.href="/case-offline.html";pass.type="password";pass.autocomplete="new-password";label.append(pass);
+ const text=["Saved "+new Date().toLocaleString("en-IN"),c.cino,partyDisplay(c),c.establishment_name,c.purpose_name,"Next saved date: "+(c.date_next_list||"—"),"Disposal: "+(c.date_of_decision||"—")].join("\n");
+ const btn=B("Save encrypted snapshot",async()=>{
+  const vault=window.AOPBriefVault;
+  if(pass.value.trim().length<14){msg.textContent="Choose a longer passphrase.";return}
+  btn.disabled=true;
+  try{
+   if(!vault||!navigator.serviceWorker?.controller||!window.caches)throw Error();
+   if(!await window.AOPDialog.confirm("Replace the device’s one offline copy with these details? This copy remains after logout.\n"+text))return;
+   const encrypted=await vault.seal(text,pass.value);
+   const cache=await caches.open("aop-brief-shell-v1");
+   await cache.addAll(["/case-offline.html","/brief-vault.js"]);
+   localStorage.setItem(vault.storageKey,encrypted);
+   msg.textContent="Local copy saved. Bookmark the offline page and verify offline access before relying on it."
+  }catch{msg.textContent="Offline storage unavailable. Refresh online or use a supported browser."}
+  finally{pass.value="";btn.disabled=false}
+ });
+ panel.append(E("summary","","Offline access / ऑफलाइन प्रत"),E("p","legal-muted","Personal devices only. One encrypted, read-only copy per browser, shared across logins. No password recovery or automatic sync."),label,btn,link,msg);host.append(panel)
+}
 function caseFinance(host){
  host.append(heading("Case profit & loss / जमा खर्च","Select this case’s invoices and direct costs for a cash basis report. Selection is temporary. Transfers, contributions and separate receipts are excluded to prevent double counting."));
  const summary=E("div","legal-record"),list=E("div","legal-record-list"),selected=[];
@@ -103,6 +173,7 @@ function fileView(host){
  if(section==="docs"){window.AOPCaseDocuments.mount(host,c,()=>ctx.canSave()&&!busy);return}
  if(section){genericView(host,section);return}
  host.append(B("Scan / OCR / PDF",()=>ctx.showTab("documentStudio")));
+ offlinePanel(host,c);
  const history=v6CaseTimeline(c);history.open=true;host.append(history);
  const events=[];
  for(const key of fileKeys)for(const r of linkedRows(key)){
@@ -343,6 +414,7 @@ function genericView(host,key){
  if(active!=="casefile"&&["evidence","draft","diary","notice"].includes(key)){
  const nav=E("div","legal-actions");host.append(nav);
  for(const id of (key==="draft"?["property","copies"]:["witness","cross","roz","copies","conflicts"]))nav.append(B(modules.find(m=>m.id===id).name,()=>choose(id)));
+ nav.append(B("Client portal",()=>choose("portal")));
  if(key==="evidence")nav.append(B("Scan / OCR / PDF",()=>ctx.showTab("documentStudio")))
  }
  const config=configs[key];host.append(heading(modules.find(x=>x.id===key).name,config.intro));
@@ -390,11 +462,11 @@ function calcView(host){
 }
 function renderView(){
  if(!ctx)return;const host=$("legalToolContent"),catalog=$("legalCatalog");if(!host||!catalog)return;editor=null;const direct=!!$("homeLegalGrid");catalog.hidden=direct||!!active;host.hidden=!active;host.replaceChildren();if($("legalBack"))$("legalBack").hidden=direct||!active;const current=modules.find(x=>x.id===active);const toolLabel=current?current.name:"All tools";$("legalSelected").textContent=toolLabel;$("legalSelected").dataset.aopUi=toolLabel;window.AOPL10n?.mark($("legalSelected"),toolLabel);
- try{if((registers[active]||["casefile","conflicts"].includes(active))&&window.cloud?.permission!=="owner"){appendEmpty(host,"Office owner access required.");return}if(!active){if(!direct)renderCatalog();return}if(active==="casefile")fileView(host);else if(active==="conflicts")conflictView(host);else if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
+ try{if((registers[active]||["casefile","conflicts"].includes(active))&&window.cloud?.permission!=="owner"){appendEmpty(host,"Office owner access required.");return}if(!active){if(!direct)renderCatalog();return}if(active==="portal")clientPortal(host);else if(active==="casefile")fileView(host);else if(active==="conflicts")conflictView(host);else if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
  catch(e){host.append(E("div","legal-empty",e.message||"Unable to load this tool."));message("Please export a backup before changing invalid data.",true)}
 }
 function hasTool(id){return modules.some(x=>x.id===id)}
-function dismissEditor(){if(busy)return true;if(!editor)return false;const target=editor;window.AOPDialog.confirm(T("Close this form without saving?")).then(yes=>{if(yes&&!busy&&editor===target){target.remove();editor=null}});return true}
+function dismissEditor(){if(busy)return true;if(!editor)return false;const target=editor;window.AOPDialog.confirm(T("Close this form without saving?")).then(yes=>{if(yes&&!busy&&editor===target){target.remove();editor=null;if(active==="portal")renderView()}});return true}
 function canLeave(){if(busy){message("Saving… please wait.");return false}if(!editor)return true;const target=editor;return window.AOPDialog.confirm(T("Leave without saving?")).then(yes=>yes&&!busy&&editor===target)}
 function choose(id){if(!hasTool(id))id="";if(ctx.navigateTool){ctx.navigateTool(id);return}const allowed=canLeave();if(allowed&&typeof allowed.then==="function")allowed.then(yes=>{if(yes)setTool(id)});else if(allowed)setTool(id)}
 function setTool(id){section="";active=hasTool(id)?id:"";search="";message("");renderView()}
