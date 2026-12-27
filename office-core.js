@@ -173,7 +173,7 @@ function homeBtn(label,kind,action){const btn=homeElem('button','btn '+kind,labe
 function homeNumber(value){const n=Number(value);return Number.isFinite(n)?n:0}
 function homeMoney(rows,key){return rows.reduce((sum,x)=>sum+Math.round(homeNumber(x[key])*100),0)/100}
 function homeDate(d){return caseValidDay(d)?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z')):String(d||'Date not saved')}
-function homeOpenDiary(){showTab('caseList');const details=$('caseDiaryDetails');if(details){details.open=true;details.scrollIntoView({block:'start',behavior:'smooth'})}else window.scrollTo(0,0)}
+function homeOpenDiary(){showTab('caseList');window.AOPPremium?.openCalendar();$('caseDiaryDetails')?.scrollIntoView({block:'start',behavior:'smooth'})}
 function homeGoto(id){showTab(id);window.scrollTo(0,0)}
 function homePaymentReminders(){
  const host=$('paymentReminderRows'),day=reminderToday(),list=db.invoices.filter(x=>Number(x.due)>0&&reminderDateValid(x.reminderDate||'')).sort((a,b)=>a.reminderDate.localeCompare(b.reminderDate));host.replaceChildren();$('dashPaymentCount').textContent=String(list.length);
@@ -546,7 +546,7 @@ function caseCard(x,day){
  const billing=caseElem('details','case-billing'),summary=caseElem('summary','','Create fee invoice');
  billing.append(summary,caseBillingPicker(x));card.append(head,caseRepresentation(x),timing,meta,checked,v6CaseTimeline(x),actions,billing);return card;
 }
-function caseSetFilter(mode,status){caseDateMode=mode;if(status!==undefined)$('caseFilter').value=status;caseVisibleLimit=24;renderCaseList()}
+function caseSetFilter(mode,status){window.AOPPremium?.openList();caseDateMode=mode;if(status!==undefined)$('caseFilter').value=status;caseVisibleLimit=24;renderCaseList()}
 function caseClearFilters(){caseDateMode='all';$('caseQuery').value='';$('caseFilter').value='all';$('caseSort').value='party';if($('caseSearchBy')){$('caseSearchBy').value='party';updateCaseSearchMode()}caseVisibleLimit=24;renderCaseList()}
 function renderCardCaseList(){
  const a=db.ecourtCases||[],day=today(),pending=a.filter(x=>!caseDisposed(x)),status=$('caseFilter').value;

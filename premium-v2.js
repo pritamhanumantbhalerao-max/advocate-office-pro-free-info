@@ -1,82 +1,55 @@
 "use strict";
-(()=>{
-  const $=id=>document.getElementById(id);
-  let context=null, viewYear=0,viewMonth=0,selected="",indexed=new Map(),dayButtons=[];
-  const dayFmt=new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  const monthFmt=new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",month:"long",year:"numeric"});
-  const iso=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
-  function validDate(s){if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s)||s.slice(0,4)<"1900")return false;const [y,m,d]=s.split("-").map(Number);return iso(y,m-1,d)===s;}
-  function current(){const t=context.today();return validDate(t)?t:new Date().toISOString().slice(0,10)}
-  function format(s){return dayFmt.format(new Date(s+"T00:00:00Z"))}
-  function setMonth(date){const [y,m]=date.split("-").map(Number);viewYear=y;viewMonth=m-1;selected=date;}
-  function moveMonth(delta){
-    const n=new Date(Date.UTC(viewYear,viewMonth+delta,1));
-    if(n.getUTCFullYear()<1900||n.getUTCFullYear()>9999)return;
-    setMonth(n.toISOString().slice(0,10));renderCalendar();
-  }
-  function refreshData(){
-    const db=context.getData(),cases=Array.isArray(db?.ecourtCases)?db.ecourtCases:[];
-    indexed=new Map();
-    for(const item of cases){
-      if(!item||context.isDisposed(item))continue;
-      const date=item.date_next_list;if(!validDate(date))continue;
-      if(!indexed.has(date))indexed.set(date,[]);
-      indexed.get(date).push(item);
-    }
-    $("premiumDate").textContent=format(current());
-  }
-  function agenda(){
-    $("diarySelected").textContent=format(selected);
-    const target=$("diaryAgenda");target.replaceChildren();
-    const cases=indexed.get(selected)||[];
-    if(!cases.length){const p=document.createElement("p");p.textContent="No saved hearings for this date.";target.append(p);return}
-    for(const x of cases){
-      const row=document.createElement("article");row.className="agenda-case";
-      const caseTitle=document.createElement("strong");
-      caseTitle.textContent=window.AOPCaseSearch?.parties(x)||[x.petparty_name,x.resparty_name].filter(Boolean).join(" vs ")||"Parties not recorded";
-      const parties=document.createElement("span");parties.textContent=window.AOPCaseSearch?.distinct(x)||[x.type_name,x.reg_no,x.reg_year,x.cino].filter(Boolean).join(" · ");
-      const court=document.createElement("span");court.textContent=[x.establishment_name,x.purpose_name].filter(Boolean).join(" · ")||"Court / stage not recorded";
-      row.append(caseTitle,parties,court);if(context.openCase){const open=document.createElement("button");open.type="button";open.className="btn light";open.textContent="Case details";open.onclick=()=>context.openCase(x);row.append(open)}target.append(row);
-    }
-  }
-  function selectDate(date){
-    selected=date;
-    for(const {button,date:cellDate} of dayButtons)button.setAttribute("aria-pressed",String(cellDate===selected));
-    agenda();
-  }
-  function renderCalendar(){
-    const grid=$("diaryGrid"),now=current();grid.replaceChildren();dayButtons=[];
-    $("diaryMonth").textContent=monthFmt.format(new Date(Date.UTC(viewYear,viewMonth,1)));
-    const offset=(new Date(Date.UTC(viewYear,viewMonth,1)).getUTCDay()+6)%7, count=new Date(Date.UTC(viewYear,viewMonth+1,0)).getUTCDate();
-    for(let i=0;i<offset;i++){const blank=document.createElement("span");blank.setAttribute("aria-hidden","true");grid.append(blank)}
-    for(let day=1;day<=count;day++){
-      const date=iso(viewYear,viewMonth,day),num=indexed.get(date)?.length||0;
-      const button=document.createElement("button");button.type="button";button.className="diary-day"+(num?" has-hearing":"")+(date===now?" is-today":"");
-      button.setAttribute("aria-label",format(date)+(num?", "+num+" saved hearings":", no saved hearings"));button.setAttribute("aria-pressed",String(date===selected));
-      if(date===now)button.setAttribute("aria-current","date");
-      const label=document.createElement("span");label.textContent=String(day);button.append(label);
-      if(num){const badge=document.createElement("small");badge.textContent=String(num);button.append(badge)}
-      button.onclick=()=>selectDate(date);dayButtons.push({button,date});grid.append(button);
-    }
-    agenda();
-  }
-  function refresh(){if(!context)return;refreshData();renderCalendar()}
-  function start(options){
-    if(context||!$("premiumDiary"))return;
-    context=options;
-    document.body.setAttribute("data-theme","light");
-    try{localStorage.removeItem("aop-free-premium-theme")}catch{}
-    const navigate=tab=>{context.showTab(tab);window.scrollTo(0,0)};
-    $("premiumNewBill").onclick=()=>navigate("newInvoice");
-    $("premiumOpenCases").onclick=()=>navigate("caseList");
-
-    $("diaryPrev").onclick=()=>moveMonth(-1);
-    $("diaryNext").onclick=()=>moveMonth(1);
-    $("diaryToday").onclick=()=>{setMonth(current());refresh()};
-    setMonth(current());refresh();
-    for(const id of ["premiumQuick","premiumDiary"])$(id).hidden=false;
-  }
-  window.AOPPremium={start,refresh};
-})();
-
-
+(function(root){
+ const DAY=86400000,$=id=>document.getElementById(id),dayFmt=new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}),monthFmt=new Intl.DateTimeFormat("en-IN",{timeZone:"UTC",month:"long",year:"numeric"});
+ const iso=d=>d.toISOString().slice(0,10),dt=s=>new Date(s+"T00:00:00Z"),valid=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&s.slice(0,4)>="1900"&&Number.isFinite(dt(s).getTime())&&iso(dt(s))===s;
+ function add(s,n){const d=new Date(dt(s).getTime()+n*DAY),y=d.getUTCFullYear();return y>=1900&&y<=9999?iso(d):s}
+ function bounds(s,mode){const d=dt(s);if(mode==="day")return [s,s];if(mode==="week"){const start=add(s,-((d.getUTCDay()+6)%7));return [start,add(start,6)]}return [iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1))),iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)))]}
+ function shift(s,mode,delta){if(mode==="day")return add(s,delta);if(mode==="week")return add(s,delta*7);const d=dt(s),n=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+delta,1));return n.getUTCFullYear()>=1900&&n.getUTCFullYear()<=9999?iso(n):s}
+ const court=x=>String(x.establishment_name||x.court_name||"Court not recorded").trim()||"Court not recorded";
+ function stage(x){const raw=String(x.purpose_name||x.stage||"").toLowerCase();return /judg(e)?ment|order|निर्णय/.test(raw)?"judgment":/argument|युक्तिवाद/.test(raw)?"arguments":/evidence|witness|पुरावा|साक्ष/.test(raw)?"evidence":"hearing"}
+ const stageName={evidence:"Evidence",hearing:"Hearing",arguments:"Arguments",judgment:"Judgment"};
+ function collect(cases,isDisposed=()=>false){return (Array.isArray(cases)?cases:[]).filter(x=>x&&valid(x.date_next_list)&&!isDisposed(x)&&!/^(disposed|decided|closed|d)$/i.test(String(x.case_status||"").trim())).slice().sort((a,b)=>a.date_next_list.localeCompare(b.date_next_list)||court(a).localeCompare(court(b)))}
+ const inRange=(rows,start,end,filter="")=>rows.filter(x=>x.date_next_list>=start&&x.date_next_list<=end&&(!filter||court(x)===filter));
+ const reference=x=>[x.type_name,[x.reg_no,x.reg_year].filter(Boolean).join("/")].filter(Boolean).join(" ")||x.cino||"Case";
+ const parties=x=>root.AOPCaseSearch?.parties(x)||[x.petparty_name,x.resparty_name].filter(Boolean).join(" vs ")||"Parties not recorded";
+ const csvCell=v=>'"'+String(v??"").replace(/^[=+@\-\t\r\n]/,"'$&").replace(/"/g,'""')+'"';
+ function csv(rows){return [["Hearing date","Case","Parties","Court","Stage","CNR"],...rows.map(x=>[x.date_next_list,reference(x),parties(x),court(x),x.purpose_name||stageName[stage(x)],x.cino||""])].map(r=>r.map(csvCell).join(",")).join("\r\n")}
+ const escIcs=v=>String(v??"").replace(/\\/g,"\\\\").replace(/\r\n|\r|\n/g,"\\n").replace(/;/g,"\\;").replace(/,/g,"\\,");
+ function idHash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16)}
+ function fold(line){let out="",current="",bytes=0;for(const c of line){const cp=c.codePointAt(0),n=cp<128?1:cp<2048?2:cp<65536?3:4;if(bytes+n>73){out+=current+"\r\n";current=" "+c;bytes=1+n}else{current+=c;bytes+=n}}return out+current}
+ function ics(rows,now=new Date()){const stamp=now.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Advocate Office PRO//Case Calendar//EN","CALSCALE:GREGORIAN"];for(const x of rows){const start=x.date_next_list.replace(/-/g,"");const next=add(x.date_next_list,1);if(next===x.date_next_list)continue;lines.push("BEGIN:VEVENT","UID:"+idHash([x.cino||reference(x),court(x),x.date_next_list].join("|"))+"@advpro.in","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+start,"DTEND;VALUE=DATE:"+next.replace(/-/g,""),"SUMMARY:"+escIcs(reference(x)),"LOCATION:"+escIcs(court(x)),"DESCRIPTION:"+escIcs("Saved court date. Verify with official court portal. "+(x.purpose_name||stageName[stage(x)])),"END:VEVENT")}lines.push("END:VCALENDAR");return lines.map(fold).join("\r\n")+"\r\n"}
+ let context=null,selected="",period="month",rows=[],indexed=new Map(),dayButtons=[],calendarOpen=false;
+ const current=()=>{const t=context.today();return valid(t)?t:new Date().toISOString().slice(0,10)};
+ const format=s=>dayFmt.format(dt(s));
+ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=String(text);return e}
+ function setButton(id,yes){const b=$(id);b.setAttribute("aria-pressed",String(yes));b.classList.toggle("gold",yes);b.classList.toggle("light",!yes)}
+ function setView(open){calendarOpen=open;$("premiumDiary").hidden=!open;$("caseListPanel").hidden=open;$("caseTransferPanel").hidden=open;setButton("caseCalendarView",open);setButton("caseListView",!open);if(open)refresh()}
+ function refreshData(){rows=collect(context.getData()?.ecourtCases,context.isDisposed);const select=$("calendarCourt"),old=select.value;select.replaceChildren();const all=el("option","","All courts / सर्व न्यायालये");all.value="";select.append(all);for(const c of [...new Set(rows.map(court))].sort((a,b)=>a.localeCompare(b))){const o=el("option","",c);o.value=c;select.append(o)}select.value=[...select.options].some(o=>o.value===old)?old:"";
+ indexed=new Map();for(const x of rows){if(select.value&&court(x)!==select.value)continue;const d=x.date_next_list;if(!indexed.has(d))indexed.set(d,[]);indexed.get(d).push(x)}
+ $("premiumDate").textContent=format(current())}
+ function rangeRows(){const [a,b]=bounds(selected,period);return inRange(rows,a,b,$("calendarCourt").value)}
+ function metrics(){const active=rangeRows(),today=current();$("calendarCount").textContent=String(active.length);$("calendarCourts").textContent=String(new Set(active.map(court)).size);$("calendarWeekCount").textContent=String(inRange(rows,today,add(today,6),$("calendarCourt").value).length)}
+ function agenda(){const target=$("diaryAgenda");target.replaceChildren();const a=period==="week"?rangeRows():indexed.get(selected)||[];const [from,to]=bounds(selected,period);$("diarySelected").textContent=period==="week"?format(from)+" – "+format(to):format(selected);if(!a.length){target.append(el("p","", "No saved hearings / जतन केलेल्या तारखा नाहीत."));return}
+ for(const x of a){const row=el("article","agenda-case"),meta=el("div","calendar-agenda-head");meta.append(el("strong","",parties(x)),el("span","calendar-stage calendar-"+stage(x),x.purpose_name||stageName[stage(x)]));row.append(meta,el("span","",reference(x)+(x.cino?" · "+x.cino:"")),el("span","",court(x)),el("span","",format(x.date_next_list)));if(context.openCase){const open=el("button","btn light","Case details / तपशील");open.type="button";open.onclick=()=>context.openCase(x);row.append(open)}target.append(row)}
+ }
+ function renderCalendar(){const grid=$("diaryGrid"),now=current(),[from,to]=bounds(selected,period);grid.replaceChildren();dayButtons=[];const d=dt(selected);$("diaryMonth").textContent=period==="month"?monthFmt.format(d):period==="week"?format(from)+" – "+format(to):format(selected);$("calendarWeekdays").hidden=period==="day";grid.classList.toggle("calendar-single-day",period==="day");
+ if(period==="month"){const offset=(dt(from).getUTCDay()+6)%7;for(let i=0;i<offset;i++){const blank=el("span");blank.setAttribute("aria-hidden","true");grid.append(blank)}}
+ let date=from;for(let i=0;i<31&&date<=to;i++){const a=indexed.get(date)||[],button=el("button","diary-day"+(a.length?" has-hearing":"")+(date===now?" is-today":""));button.type="button";button.setAttribute("aria-label",format(date)+", "+a.length+" saved hearings");button.setAttribute("aria-pressed",String(date===selected));if(date===now)button.setAttribute("aria-current","date");button.append(el("span","",String(dt(date).getUTCDate())));
+ if(a.length){button.append(el("small","",String(a.length)));const dots=el("span","calendar-dots");for(const c of [...new Set(a.map(stage))])dots.append(el("i","calendar-"+c));button.append(dots)}
+ const cellDate=date;button.onclick=()=>{selected=cellDate;for(const x of dayButtons)x.button.setAttribute("aria-pressed",String(x.date===selected));agenda()};dayButtons.push({button,date});grid.append(button);const next=add(date,1);if(next===date)break;date=next}
+ metrics();agenda()}
+ function refresh(){if(!context)return;refreshData();if(calendarOpen)renderCalendar()}
+ function setPeriod(mode){period=mode;for(const m of ["month","week","day"])setButton("calendar"+m[0].toUpperCase()+m.slice(1)+"Mode",m===mode);renderCalendar()}
+ function download(data,mime,name){const url=URL.createObjectURL(new Blob([data],{type:mime}));const a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+ function exportCalendar(kind){if(root.navigator?.userAgent?.includes("AdvProDocumentNative/1")){$("calendarStatus").textContent="Calendar export: open advpro.in in your browser to download PDF, CSV or ICS. / फाइल डाउनलोडसाठी ब्राउझर वापरा.";return;}const a=rangeRows(),[from,to]=bounds(selected,period),name="AdvPro-Case-Calendar-"+from;if(!a.length){$("calendarStatus").textContent="No hearings to export for this period.";return}
+ if(kind==="csv"){download("\ufeff"+csv(a),"text/csv;charset=utf-8",name+".csv");$("calendarStatus").textContent="CSV prepared for Excel.";return}
+ if(kind==="ics"){download(ics(a),"text/calendar;charset=utf-8",name+".ics");$("calendarStatus").textContent="ICS prepared. Import manually into Google Calendar or another calendar. Dates are all-day.";return}
+ if(typeof root.html2pdf!=="function"){$("calendarStatus").textContent="PDF generator unavailable; use CSV.";return}
+ const sheet=el("div","calendar-pdf-sheet");sheet.append(el("h1","","Advocate Office PRO — Case Calendar"),el("p","",format(from)+" – "+format(to)),el("p","","Saved hearing dates — verify with official court portal."));for(const x of a){const item=el("div","calendar-pdf-row");item.append(el("strong","",x.date_next_list+" · "+reference(x)),el("p","",parties(x)+" · "+court(x)+" · "+(x.purpose_name||stageName[stage(x)])));sheet.append(item)}
+ const button=$("calendarPdf");button.disabled=true;root.html2pdf().set({margin:10,filename:name+".pdf",html2canvas:{scale:2},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}}).from(sheet).save().then(()=>{$("calendarStatus").textContent="PDF prepared."}).catch(()=>{$("calendarStatus").textContent="PDF could not be generated. Try CSV."}).finally(()=>{button.disabled=false})
+ }
+ function start(options){if(context||!$("premiumDiary"))return;context=options;document.body.setAttribute("data-theme","light");try{localStorage.removeItem("aop-free-premium-theme")}catch{}const navigate=tab=>{context.showTab(tab);window.scrollTo(0,0)};$("premiumNewBill").onclick=()=>navigate("newInvoice");$("premiumOpenCases").onclick=()=>navigate("caseList");
+ selected=current();$("diaryPrev").onclick=()=>{selected=shift(selected,period,-1);renderCalendar()};$("diaryNext").onclick=()=>{selected=shift(selected,period,1);renderCalendar()};$("diaryToday").onclick=()=>{selected=current();refresh()};$("calendarCourt").onchange=refresh;$("caseListView").onclick=()=>setView(false);$("caseCalendarView").onclick=()=>setView(true);for(const m of ["month","week","day"])$("calendar"+m[0].toUpperCase()+m.slice(1)+"Mode").onclick=()=>setPeriod(m);for(const [id,k] of [["calendarCsv","csv"],["calendarIcs","ics"],["calendarPdf","pdf"]])$(id).onclick=()=>exportCalendar(k);
+ $("premiumQuick").hidden=false;refresh();setView(false)}
+ root.AOPPremium={start,refresh,openCalendar:()=>{if(context)setView(true)},openList:()=>{if(context)setView(false)},test:{valid,add,bounds,shift,collect,inRange,stage,csv,ics}};
+})(typeof globalThis!=="undefined"?globalThis:window);

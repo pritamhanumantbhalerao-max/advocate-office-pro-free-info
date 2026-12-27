@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import "../premium-v2.js";
+const t=globalThis.AOPPremium.test;
+assert(t.valid("2028-02-29"));assert(!t.valid("2026-02-29"));assert(!t.valid("0000-00-00"));
+assert.deepEqual(t.bounds("2026-12-28","week"),["2026-12-28","2027-01-03"]);
+assert.deepEqual(t.bounds("2026-12-28","month"),["2026-12-01","2026-12-31"]);
+assert.equal(t.shift("2026-12-31","day",1),"2027-01-01");
+assert.equal(t.shift("2026-12-31","month",1),"2027-01-01");
+const a={date_next_list:"2026-12-28",establishment_name:"Khed",purpose_name:"Evidence",petparty_name:"=Test",type_name:"RCS",cino:"FIXTURE"},b={date_next_list:"2026-12-28",establishment_name:"Pune",purpose_name:"Arguments"},c={date_next_list:"2026-12-29",case_status:"Disposed"},input=[a,b,c],before=JSON.stringify(input);
+const rows=t.collect(input);assert.equal(rows.length,2);assert.equal(JSON.stringify(input),before);
+assert.equal(t.inRange(rows,"2026-12-28","2026-12-28","Khed").length,1);
+assert.equal(t.stage(a),"evidence");assert.equal(t.stage(b),"arguments");assert(t.csv([a]).includes("'=Test"));
+const ics=t.ics([a],new Date("2026-12-27T00:00:00Z"));assert(ics.includes("DTSTART;VALUE=DATE:20261228"));assert(ics.includes("DTEND;VALUE=DATE:20261229"));assert(!ics.includes("=Test"));console.log("Case calendar fixtures passed.");
