@@ -56,23 +56,6 @@ function mount(host,record,canWrite){
      async function link(download){out.replaceChildren();try{const {data,error}=await bucket.createSignedUrl(prefix+item.name,60,download?{download:filename(item)}:{});if(error||!data?.signedUrl)throw Error(error?.message||"Could not open document");const a=E("a","btn gold",download?"Download now":"Open document");a.href=data.signedUrl;a.rel="noopener noreferrer";a.referrerPolicy="no-referrer";a.target=/Android/i.test(navigator.userAgent)?"_self":"_blank";out.append(a);if(!download&&!/Android/i.test(navigator.userAgent)){const frame=E(info.ext==="pdf"?"iframe":"img","cd-preview");frame.src=data.signedUrl;frame.title=filename(item);frame.referrerPolicy="no-referrer";out.append(frame)}setTimeout(()=>a.remove(),60000)}catch(e){setStatus(e.message)}}
      tools.append(button("View",()=>link(false)),button("Download",()=>link(true)),button("Share",async()=>{try{const blob=await blobFor(item),f=new File([blob],filename(item),{type:blob.type});if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f],title:f.name});else{setStatus("Download and attach the file in WhatsApp or your sharing app.");await link(true)}}catch(e){if(e.name!=="AbortError")setStatus(e.message)}}));
      if(canWrite()){
-       if(item.id)tools.append(button("Client portal / अशील",async()=>{
-         if(busy||!canWrite()||window.cloud?.userId!==user)return;
-         const id=await window.AOPDialog.prompt("Enter the client’s receiving ID. Check the ID independently before sharing.","");
-         if(!id)return;
-         const recipient_id=id.trim().toLowerCase();
-         if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(recipient_id)||recipient_id===user){setStatus("Enter a different valid account ID.");return}
-         const brief=filename(item);
-         if(!await window.AOPDialog.confirm("Share this file for 7 days? / फाइल ७ दिवसांसाठी शेअर करायची?\n"+brief+"\nCNR "+cnr+" · Exhibit "+(info.exhibit||"—")+" · "+info.folder+"\nRecipient "+recipient_id+"\nThe recipient can save a copy. Revoke future access in Client portal. Saved copies cannot be recalled."))return;
-         if(!row.isConnected||busy||!canWrite()||window.cloud?.userId!==user)return;
-         busy=true;
-         try{
-          const {error}=await window.officeSupabase.from("case_brief_shares").insert({recipient_id,brief,document_id:item.id,document_path:prefix+item.name});
-          if(error)throw error;
-          setStatus("Shared for 7 days. Manage access in Client portal.")
-         }catch{setStatus("Share unconfirmed. Check Client portal before retrying.")}
-         finally{busy=false}
-       },"gold"));
        const replace=E("input");replace.type="file";replace.accept=file.accept;replace.hidden=true;replace.onchange=work(async()=>{const f=replace.files[0];replace.value="";if(!f)return;if(!await window.AOPDialog.confirm("Replace this document?"))return;await upload(f,info.folder,info.title,info.exhibit);await remove(item)});
        tools.append(button("Replace",()=>replace.click()),replace,button("Rename",()=>{out.replaceChildren();const field=E("input");field.value=info.title;field.maxLength=70;field.setAttribute("aria-label","New document name");out.append(field,button("Save name",work(async()=>{if(!field.value.trim())throw Error("Enter a name.");const blob=await blobFor(item);await upload(blob,info.folder,field.value,info.exhibit);await remove(item)}),"gold"))}),button("Delete",work(async()=>{if(await window.AOPDialog.confirm("Permanently delete this document?"))await remove(item)}),"danger"))
      }list.append(row)

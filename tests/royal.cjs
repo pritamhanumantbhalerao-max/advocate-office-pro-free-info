@@ -42,23 +42,10 @@ await check('linked fee edit',async()=>{
  await p.fill('input[name=figure]','250');await click('#legalToolContent button[type=submit]');await click('.aop-app-dialog-ok');
  await p.waitForFunction(()=>window.testSave?.invoices[0].due===250)
 });
-await check('private document share and revoke',async()=>{
- await p.evaluate(()=>{
-  const store=[],file={id:'44444444-4444-4444-8444-444444444444',name:'orders.44444444-4444-4444-8444-444444444444..VGVzdA.pdf',metadata:{size:90}};
-  window.officeSupabase={storage:{from:()=>({list:async()=>({data:[file]})})},from:()=>({
-   insert:async d=>{store.push({...d,owner_id:cloud.userId,id:'test',expires_at:new Date()});return {}},
-   select:()=>({order:async()=>({data:store})}),
-   delete:()=>({eq:()=>({eq:()=>({select:async()=>({data:store.splice(0)})})})})
-  })};window.testShares=store
- });
+await check('portal removed',async()=>{
+ assert.equal(await p.getByRole('button',{name:/Client portal/i}).count(),0);
  await p.getByRole('button',{name:'Documents',exact:true}).click();
- await p.getByRole('button',{name:/Client portal \//}).first().click();
- await p.fill('#aopAppDialog input','22222222-2222-4222-8222-222222222222');await click('.aop-app-dialog-ok');
- await p.getByText(/Share this file for 7 days/).waitFor();await click('.aop-app-dialog-ok');
- await p.waitForFunction(()=>window.testShares.length===1);
- await p.getByRole('button',{name:'Client portal',exact:true}).first().click();
- await p.getByRole('button',{name:/Revoke and delete/}).click();await click('.aop-app-dialog-ok');
- await p.waitForFunction(()=>window.testShares.length===0);
+ assert.equal(await p.getByRole('button',{name:/Client portal/i}).count(),0)
 });
 await check('offline reconnect',async()=>{
  await nav('caseList');await p.getByRole('button',{name:/Case file \/ /}).first().click();
