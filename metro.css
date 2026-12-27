@@ -1,0 +1,105 @@
+/* Metro screen layer. No visibility, data, printing or document layout changes. */
+@media screen {
+:root{--mx-blue:#0066b8;--mx-teal:#00776e;--mx-purple:#6942ae;--mx-orange:#b84400;--mx-berry:#af2161;--mx-green:#237634;--mx-cyan:#006e94;--mx-red:#b62e36}
+body:not(.print-invoice):is([data-aop-lang-scope=office],[data-aop-lang-scope=public],.auth-page){background:#f3f6fb}
+:where(.home-legal-card,.legal-tile,.smart-action,.smart-metrics>.smart-metric,.case-metric,.staff-metric,.wallet-stats>div,.calendar-metrics>div,.stat,.tabs>.tab,nav.mobile-nav>button,#mobileMenu>button,.sidebar button,.quick-grid button,.auth-tabs button,.v6-create-grid button,.wallet-tabs button,.case-date-tabs button,.staff-tabs button,.case-calendar-tabs button,.case-actions .btn,.tile,.guide-card,.button,.btn.gold,#submitButton,#v6DesktopCreate,.case-card-top,.case-date-tile,.smart-reminders>summary,.smart-reminder-list button,.v6-case-timeline>summary,[role="tab"],.case-bill-actions .btn.light,.smart-action,.legal-actions>.btn.light,body[data-aop-lang-scope=public] button.gold,.enterprise-toolbar-actions button.secondary,.case-card,.panel,.home-panel,.case-card,.agenda-case,.wallet-party-card,.insight-card,.home-hearing,.home-payment-card,.home-fee-card,.legal-record-grid>*,.login-card,.home-invoice,.case-hearing,.aop-subscription-card,.home-hero,.enterprise-hero,.wallet-hero,.calendar-hero,.staff-hero,.card,details,.item,.aop-practice-card){--tile:var(--mx-blue);--over:#5031a1;--tint:#e6f2ff}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+2){--tile:var(--mx-teal);--over:#124fba;--tint:#def5ef}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+3){--tile:var(--mx-purple);--over:#ab1357;--tint:#f0eafb}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+4){--tile:var(--mx-orange);--over:#8e2261;--tint:#fff0df}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+5){--tile:var(--mx-berry);--over:#5330a2;--tint:#fce8f1}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+6){--tile:var(--mx-cyan);--over:#005849;--tint:#e2f6fb}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+7){--tile:var(--mx-green);--over:#075a8c;--tint:#e7f6e5}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+8){--tile:var(--mx-blue);--over:#3a309c;--tint:#e6f2ff}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+9){--tile:var(--mx-purple);--over:#005f82;--tint:#f0eafb}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+10){--tile:var(--mx-teal);--over:#613195;--tint:#def5ef}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+11){--tile:var(--mx-red);--over:#872050;--tint:#ffebea}
+:where(button,article,.tab,.tile,.stat,.panel,.wallet-stats>div,.calendar-metrics>div,.case-card,.smart-metric,.home-fee-card,.guide-card,.item,.btn):nth-child(12n+12){--tile:var(--mx-blue);--over:#006951;--tint:#e6f2ff}
+:is(#premiumOpenCases,[data-tab=caseList],#smartAddCase){--tile:#0064b8;--over:#6039b2}
+:is(#dashOpenWallet,[data-tab=wallet],#smartAddExpense){--tile:#00786f;--over:#124cac}
+:is(#dashOpenClients,[data-tab=clients],#smartAddClient){--tile:#6941ae;--over:#aa1555}
+:is(#dashOpenInvoices,[data-tab=invoices],#premiumNewBill){--tile:#ba4300;--over:#98305b}
+:is([data-tab=dashboard],#smartTodayBtn){--tile:#005b9f;--over:#7536a9}
+:is([data-tab=settings],#mobileMore){--tile:#533ba5;--over:#006b77}
+:is(#mobileMore){--tile:#ae2060;--over:#7130a0}
+:where(.case-card-top,.case-date-tile){--tile:inherit;--over:inherit}
+body:not(.print-invoice) :is(.home-legal-card,.legal-tile,.smart-action,.smart-metrics>.smart-metric,.case-metric,.staff-metric,.wallet-stats>div,.calendar-metrics>div,.stat,.tabs>.tab,nav.mobile-nav>button,#mobileMenu>button,.sidebar button,.quick-grid button,.auth-tabs button,.v6-create-grid button,.wallet-tabs button,.case-date-tabs button,.staff-tabs button,.case-calendar-tabs button,.case-actions .btn,.tile,.guide-card,.button,.btn.gold,#submitButton,#v6DesktopCreate,.case-card-top,.case-date-tile,.smart-reminders>summary,.smart-reminder-list button,.v6-case-timeline>summary,[role="tab"],.case-bill-actions .btn.light,.smart-action,.legal-actions>.btn.light,body[data-aop-lang-scope=public] button.gold,.enterprise-toolbar-actions button.secondary):not(.danger):not(:disabled){
+ background:var(--tile,#0066b8)!important;color:white!important;border-color:transparent!important;
+ border-radius:3px!important;box-shadow:none!important;
+}
+body:not(.print-invoice) :is(.home-legal-card,.legal-tile,.smart-action,.smart-metrics>.smart-metric,.case-metric,.staff-metric,.wallet-stats>div,.calendar-metrics>div,.stat,.tabs>.tab,nav.mobile-nav>button,#mobileMenu>button,.sidebar button,.quick-grid button,.auth-tabs button,.v6-create-grid button,.wallet-tabs button,.case-date-tabs button,.staff-tabs button,.case-calendar-tabs button,.case-actions .btn,.tile,.guide-card,.button,.btn.gold,#submitButton,#v6DesktopCreate,.case-card-top,.case-date-tile,.smart-reminders>summary,.smart-reminder-list button,.v6-case-timeline>summary,[role="tab"],.case-bill-actions .btn.light,.smart-action,.legal-actions>.btn.light,body[data-aop-lang-scope=public] button.gold,.enterprise-toolbar-actions button.secondary):not(:disabled):not(.danger) :is(span,small,strong,h3,p,.aop-secondary,.v7-nav-icon,.legal-arrow):not(.case-status){
+ color:white!important;text-shadow:none;
+}
+body:not(.print-invoice) :is(.tabs>.tab,.sidebar button,.smart-action,.home-legal-card,.legal-tile,.case-metric,.case-actions .btn,.guide-card,.wallet-tabs button,.case-date-tabs button,.case-calendar-tabs button,.staff-tabs button,.auth-tabs button,.v6-create-grid button,#mobileMenu button){overflow-wrap:anywhere;white-space:normal;min-width:0}
+html body:not(.print-invoice) :is(.tabs>.tab,.sidebar button,.auth-tabs button,.case-metric,.staff-tabs button,.case-date-tabs button,.case-calendar-tabs button,.wallet-tabs button,nav.mobile-nav>button,#mobileMore,[role=tab]):is(.active,.selected,[aria-current=page],[aria-selected=true],[aria-expanded=true],[aria-pressed=true]):not(:disabled){box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 5px #132e52!important;outline:2px solid #172e51;outline-offset:-1px}
+body:not(.print-invoice) :is(.tabs>.tab,.sidebar button):is(.active,.selected,[aria-pressed=true]){border-inline-start:5px solid white!important}
+body nav.mobile-nav>button.active:after,body nav.mobile-nav #mobileMore[aria-expanded=true]:after{background:white!important}
+body:not(.print-invoice) :is(.btn,button,summary,.button,[role=tab]):focus-visible{outline:3px solid #14284f!important;outline-offset:2px;box-shadow:0 0 0 2px white!important}
+body:not(.print-invoice) :is(.panel,.home-panel,.case-card,.agenda-case,.wallet-party-card,.insight-card,.home-hearing,.home-payment-card,.home-fee-card,.legal-record-grid>*,.login-card,.home-invoice,.case-hearing,.aop-subscription-card,.home-hero,.enterprise-hero,.wallet-hero,.calendar-hero,.staff-hero,.card,details,.item,.aop-practice-card){border-radius:5px;--edge:var(--tile,#0066b8)}
+body:not(.print-invoice) :is(.panel,.home-panel,.home-payment-card,.insight-card,.legal-record-grid>*,.home-fee-card,.agenda-case,.wallet-party-card,.case-card,.login-card,.item){border-top:3px solid var(--edge,#0066b8)!important;border-radius:5px!important}
+body:not(.print-invoice) :is(button,.button,.btn,.guide-card,.legal-tile,.case-card-top,summary,.tile,.case-date-tile,.stat,#mobileMore):is(:active,:focus-visible):not(:disabled):not(.danger){background:var(--over,#114e9a)!important;color:white!important}
+body:not(.print-invoice) :is(button,.button,.btn,summary):is(:active,:focus-visible):not(:disabled):not(.danger) :is(span,small,strong,.aop-secondary){color:white!important}
+@media(hover:hover) and (pointer:fine){
+ body:not(.print-invoice) :is(.panel,.home-panel,.case-card,.agenda-case,.wallet-party-card,.insight-card,.home-hearing,.home-payment-card,.home-fee-card,.legal-record-grid>*,.login-card,.home-invoice,.case-hearing,.aop-subscription-card,.home-hero,.enterprise-hero,.wallet-hero,.calendar-hero,.staff-hero,.card,details,.item,.aop-practice-card):hover{border-color:var(--edge,#0066b8)!important;box-shadow:inset 0 0 0 2px var(--edge,#0066b8),0 5px 14px #14355b15!important}
+ body:not(.print-invoice) :is(.case-card,.home-panel,.panel,.agenda-case,.home-fee-card,.wallet-party-card,.legal-record-grid>*,.insight-card,.home-payment-card,.item):hover{background-color:var(--tint,#ecf5ff)!important}
+ body:not(.print-invoice) :is(.home-legal-card,.legal-tile,.smart-action,.smart-metrics>.smart-metric,.case-metric,.staff-metric,.wallet-stats>div,.calendar-metrics>div,.stat,.tabs>.tab,nav.mobile-nav>button,#mobileMenu>button,.sidebar button,.quick-grid button,.auth-tabs button,.v6-create-grid button,.wallet-tabs button,.case-date-tabs button,.staff-tabs button,.case-calendar-tabs button,.case-actions .btn,.tile,.guide-card,.button,.btn.gold,#submitButton,#v6DesktopCreate,.case-card-top,.case-date-tile,.smart-reminders>summary,.smart-reminder-list button,.v6-case-timeline>summary,[role="tab"],.case-bill-actions .btn.light,.smart-action,.legal-actions>.btn.light,body[data-aop-lang-scope=public] button.gold,.enterprise-toolbar-actions button.secondary,button,.btn,summary,.topbar nav a,.tabs a):hover:not(:disabled):not(.danger):not([aria-disabled=true]){
+ background-color:var(--over,#104f9e)!important;background-image:radial-gradient(circle 92px at var(--mx-x,50%) var(--mx-y,50%),#ffffff24,transparent)!important;color:#fff!important;border-color:#fff8!important;
+ }
+ body:not(.print-invoice) :is(button,.btn,summary,.topbar nav a,.tabs a):hover:not(:disabled):not(.danger) :is(span,small,strong,.aop-secondary){color:white!important}
+ body:not(.print-invoice) :is(input:not([type=checkbox],[type=radio]),select,textarea):hover{border-color:#0072ba;box-shadow:0 0 0 2px #0099e422}
+}
+#dashboard #dashboardV4 .home-legal-grid{grid-template-columns:repeat(auto-fit,minmax(min(186px,100%),1fr));gap:7px}
+#dashboard #dashboardV4 .home-legal-card{min-height:110px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:2px;align-content:end;padding:13px;position:relative}
+#dashboard #dashboardV4 .home-legal-card .home-legal-icon{grid-row:1;justify-self:start;background:transparent!important;width:36px;height:36px;margin-bottom:7px}
+#dashboard #dashboardV4 .home-legal-card .home-legal-icon svg{height:33px;width:33px;stroke-width:1.45}
+#dashboard #dashboardV4 .home-legal-card strong{font-size:15px;font-weight:650}
+#dashboard #dashboardV4 .home-legal-card small{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#dashboard #dashboardV4 .smart-metrics{gap:5px;border:0}
+#dashboard .smart-metrics>.smart-metric:before{content:none!important}
+#dashboard #dashboardV4 .smart-overview{background:#162b48;border-radius:4px}
+#dashboard .smart-actions{gap:7px}
+#caseList .case-card{padding:0 13px 13px;gap:11px;min-width:0}
+#caseList .case-card-top{margin:0 -13px;padding:13px;flex-wrap:wrap;align-items:flex-start}
+#caseList .case-card-title{flex:1 1 185px}
+#caseList .case-card .case-card-top .case-status{background:#fff1c7;color:#624000}
+#caseList .case-card .case-card-top .case-status.is-disposed{background:#e6f8ee;color:#11582c}
+#caseList .case-hearing:not(.is-today):not(.is-past){background:#f3f7fc}
+#caseList .case-card .case-hearing .case-date-tile{--tile:var(--mx-blue)}
+#caseList .case-card .case-hearing.is-today .case-date-tile{--tile:var(--mx-green)}
+#caseList .case-card .case-hearing.is-past .case-date-tile{--tile:var(--mx-red)}
+#caseList .case-actions{gap:5px}
+#caseList .case-actions>.btn:last-child:nth-child(odd){grid-column:1/-1}
+body .guide-card a{color:#fff;text-decoration:underline}
+body .guide-card a:hover{text-decoration-thickness:2px}
+body .auth-tabs,body .quick-grid,body .wallet-tabs,body .case-calendar-tabs,body .case-date-tabs{gap:5px}
+@media(min-width:1024px){
+ body[data-aop-lang-scope=office]:not(.print-invoice):not(.v6-immersive)>main>.tabs{gap:5px;padding:8px;background:#162941;border-radius:5px}
+ body[data-aop-lang-scope=office]:not(.print-invoice):not(.v6-immersive)>main>.tabs>.tab{min-height:51px;padding:9px 12px}
+}
+@media(max-width:760px){
+ #dashboard #dashboardV4 .home-legal-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #dashboard #dashboardV4 .home-legal-card{min-height:101px;padding:11px}
+ #dashboard #dashboardV4 .home-legal-card .home-legal-icon{width:28px;height:28px;margin-bottom:5px}
+ #dashboard #dashboardV4 .home-legal-card .home-legal-icon svg{width:27px;height:27px}
+ #dashboard #dashboardV4 .home-legal-card strong{font-size:14px}
+ body[data-aop-lang-scope=office] nav.mobile-nav{gap:3px;padding-inline:3px}
+ body[data-aop-lang-scope=office] nav.mobile-nav>button{padding-inline:1px;font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.print-invoice) :is(.home-legal-card,.legal-tile,.smart-action,.smart-metrics>.smart-metric,.case-metric,.staff-metric,.wallet-stats>div,.calendar-metrics>div,.stat,.tabs>.tab,nav.mobile-nav>button,#mobileMenu>button,.sidebar button,.quick-grid button,.auth-tabs button,.v6-create-grid button,.wallet-tabs button,.case-date-tabs button,.staff-tabs button,.case-calendar-tabs button,.case-actions .btn,.tile,.guide-card,.button,.btn.gold,#submitButton,#v6DesktopCreate,.case-card-top,.case-date-tile,.smart-reminders>summary,.smart-reminder-list button,.v6-case-timeline>summary,[role="tab"],.case-bill-actions .btn.light,.smart-action,.legal-actions>.btn.light,body[data-aop-lang-scope=public] button.gold,.enterprise-toolbar-actions button.secondary,button,.btn,summary,.panel,.home-panel,.case-card,.agenda-case,.wallet-party-card,.insight-card,.home-hearing,.home-payment-card,.home-fee-card,.legal-record-grid>*,.login-card,.home-invoice,.case-hearing,.aop-subscription-card,.home-hero,.enterprise-hero,.wallet-hero,.calendar-hero,.staff-hero,.card,details,.item,.aop-practice-card){transition:background-color .21s ease,color .14s,border-color .18s,box-shadow .18s,translate .2s,scale .16s}
+ @media(hover:hover) and (pointer:fine){
+  body:not(.print-invoice) :is(.home-legal-card,.smart-action,.guide-card,.legal-tile,.case-metric,.quick-grid button,.tile):hover:not(:disabled){translate:0 -2px}
+  body:not(.print-invoice) :is(.tabs>.tab,.sidebar button):hover:not(:disabled){translate:3px 0}
+ }
+ body:not(.print-invoice) :is(button,.button,.btn):active:not(:disabled){scale:.97}
+ @keyframes metro-in{from{opacity:.7;translate:0 7px}to{opacity:1;translate:0 0}}
+ body:not(.print-invoice) :is(.case-card,.guide-card,.legal-tile,.sidebar button,.tabs>.tab,.auth-tabs button,.tile){animation:metro-in .26s ease-out backwards}
+}
+body .tabs [data-tab=newInvoice]{--tile:#ad2160;--over:#6036a9}
+body .home-legal-card[data-legal-tool=limitation]{--tile:#006f8c;--over:#194fa0}
+body .smart-reminders>summary,body .v6-case-timeline>summary{--tile:#16658b;--over:#6535a5;padding:10px 12px!important}
+body .case-card .case-representation{border-inline-start:4px solid var(--tile,#00776e);border-radius:2px}
+@media(hover:hover) and (pointer:fine){
+ body:not(.print-invoice) :is(#clients,#wallet,#invoices,#staffManagement,.admin-layout) tbody tr:hover>td{background-color:#e8f4ff;color:#162e47}
+}
+@media(forced-colors:active){body button,body .button{border:1px solid ButtonText!important}}
+}
