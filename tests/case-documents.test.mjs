@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync(new URL('../case-documents.js',import.meta.url),'utf8');
+const validate=new Function('MAX',src.slice(src.indexOf('async function validate('),src.indexOf('let pdfPromise'))+';return validate;')(5242880);
+const file=(bytes,size=bytes.length)=>({size,slice:()=>({arrayBuffer:async()=>Uint8Array.from(bytes).buffer})});
+assert.equal((await validate(file([37,80,68,70,45]))).ext,'pdf');
+assert.equal((await validate(file([255,216,255]))).ext,'jpg');
+assert.equal((await validate(file([137,80,78,71,13,10,26,10]))).ext,'png');
+await assert.rejects(validate(file([60,104,116,109,108])));
+await assert.rejects(validate(file([37,80,68,70,45],5242881)));
+await assert.rejects(validate(file([])));
+console.log('Case document validation passed');

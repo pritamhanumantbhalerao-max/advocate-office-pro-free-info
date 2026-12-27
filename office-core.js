@@ -690,7 +690,19 @@ function editLocalCase(x){
   renderCaseList();if(failed){message.textContent='Cloud save failed. Changes are in this session only. Download Backup before reloading.';return}saveBtn.disabled=false;dlg.close();$('caseMessage').textContent='Case saved / प्रकरण जतन झाले.';
  });
  for(const k of ['date_next_list','date_of_decision'])inputs[k].addEventListener('input',()=>{inputs[k].dataset.edited='1'});
- if(writable)foot.append(cancel,saveBtn);else foot.append(cancel);dlg.append(foot);dlg.addEventListener('cancel',e=>{e.preventDefault();close.click()});dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
+ if(writable)foot.append(cancel,saveBtn);else foot.append(cancel);dlg.append(foot);
+ if(existing&&window.AOPCaseDocuments){
+  const nav=caseElem('div','cd-tabs'),history=caseElem('section','case-editor-body'),docs=caseElem('section','case-editor-body cd-panel'),fees=caseElem('section','case-editor-body'),timeline=body.querySelector('.v6-case-timeline');
+  if(timeline){timeline.open=true;history.append(timeline)}
+  const picker=caseBillingPicker(x),billAction=picker.querySelector('button'),billClick=billAction?.onclick;
+  if(billAction&&billClick)billAction.onclick=async()=>{if(busy||billAction.disabled)return;if(dirty&&!await window.AOPDialog.confirm('Close without saving case changes?'))return;dlg.close();billClick()};
+  fees.append(caseElem('h3','','Case Fees / फी'),picker);
+  const panels={details:body,history,documents:docs,fees},buttons={};let documentsMounted=false;
+  function selectTab(key){for(const [id,panel] of Object.entries(panels)){const active=id===key;panel.style.display=active?'':'none';buttons[id]?.setAttribute('aria-pressed',String(active))}foot.style.display=key==='details'?'':'none';if(key==='documents'&&!documentsMounted){documentsMounted=true;window.AOPCaseDocuments.mount(docs,x,()=>writable&&!failed&&!busy)}}
+  for(const [key,label] of [['details','Details'],['history','History'],['documents','Documents / कागदपत्रे'],['fees','Fees']]){const b=caseButton(label,'light',()=>selectTab(key));buttons[key]=b;nav.append(b)}
+  dlg.insertBefore(nav,body);dlg.insertBefore(history,foot);dlg.insertBefore(docs,foot);dlg.insertBefore(fees,foot);selectTab('details');
+ }
+ dlg.addEventListener('cancel',e=>{e.preventDefault();close.click()});dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
 }
 $('caseAdd').onclick=()=>editLocalCase(null);
 $('caseExport').onclick=()=>{let b=new Blob([JSON.stringify((db.ecourtCases||[]).map(x=>JSON.stringify(x)))],{type:'text/plain'});let u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='myCases.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
