@@ -12,9 +12,12 @@ const click=s=>p.locator(s).first().click(),visible=s=>p.locator(s).first().wait
 const cnr='MHTE000000000001',data={settings:{name:'नमुना कार्यालय',feeReceiptMode:'off'},ecourtCases:[{cino:cnr,petparty_name:'Demo',resparty_name:'Sample',date_next_list:'2027-02-10',establishment_name:'Test Court'}],clients:[],invoices:[{id:'test',number:'B1',client:'Demo',items:[],date:'2026-12-27',total:500,received:100,due:400}],officeExpenses:[{p3ExpenseId:'demo',amount:50,description:'Courier',date:'2026-12-27'}],legalWorkspaceV1:{financeLinks:[{id:cnr,items:['invoice:test','expense:demo']}]}};
 await context.route('**/*',route=>{
  const u=new URL(route.request().url());if(u.origin!==url)return route.abort();
- if(u.pathname==='/cloud-office.js')return route.fulfill({contentType:'application/javascript',body:'window.cloud='+JSON.stringify({data,permission:'owner',userId:'demo',canWrite:true,revision:1})+';window.saveOfficeState=async(d,r)=>{window.testSave=d;return {revision:r+1}};const scriptQA=document.createElement("script");scriptQA.src="/office-core.js";scriptQA.onload=()=>{if(window.aopOfficeReady)document.body.classList.remove("locked")};document.body.append(scriptQA)'});
- if(['/auth.js','/platform.js','/subscription-ui.js','/push-device.js','/native-reminders.js'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:''});
+ if(u.pathname==='/cloud-office.js')return route.fulfill({contentType:'application/javascript',body:'window.cloud='+JSON.stringify({data,permission:'owner',userId:'11111111-1111-4111-8111-111111111111',canWrite:true,revision:1})+';window.saveOfficeState=async(d,r)=>{window.testSave=d;return {revision:r+1}};const scriptQA=document.createElement("script");scriptQA.src="/office-core.js";scriptQA.onload=()=>{if(window.aopOfficeReady)document.body.classList.remove("locked")};document.body.append(scriptQA)'});
+ if((u.pathname==='/auth.js'&&route.request().frame().url().includes('office.html'))||['/platform.js','/subscription-ui.js','/push-device.js','/native-reminders.js'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:''});
  return route.continue()
+});
+await check('auth transitions',async()=>{
+ await p.goto(url+'/login.html');await click('#registerMode');await p.waitForSelector('#registerMode[aria-pressed=true]');await click('#loginMode');await p.waitForSelector('#loginMode[aria-pressed=true]');
 });
 await p.goto(url+'/office.html');await visible('#premiumOpenCases');
 async function fit(){const extra=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert(extra<=1,'horizontal overflow '+extra)}
@@ -36,6 +39,37 @@ await check('linked fee edit',async()=>{
  await p.getByRole('button',{name:'Profit & loss'}).click();await p.getByRole('button',{name:/Edit fee/}).click();
  await p.fill('input[name=figure]','250');await click('#legalToolContent button[type=submit]');await click('.aop-app-dialog-ok');
  await p.waitForFunction(()=>window.testSave?.invoices[0].due===250)
+});
+await check('private document share and revoke',async()=>{
+ await p.evaluate(()=>{
+  const store=[],file={id:'44444444-4444-4444-8444-444444444444',name:'orders.44444444-4444-4444-8444-444444444444..VGVzdA.pdf',metadata:{size:90}};
+  window.officeSupabase={storage:{from:()=>({list:async()=>({data:[file]})})},from:()=>({
+   insert:async d=>{store.push({...d,owner_id:cloud.userId,id:'test',expires_at:new Date()});return {}},
+   select:()=>({order:async()=>({data:store})}),
+   delete:()=>({eq:()=>({eq:()=>({select:async()=>({data:store.splice(0)})})})})
+  })};window.testShares=store
+ });
+ await p.getByRole('button',{name:'Documents',exact:true}).click();
+ await p.getByRole('button',{name:/Client portal \//}).first().click();
+ await p.fill('#aopAppDialog input','22222222-2222-4222-8222-222222222222');await click('.aop-app-dialog-ok');
+ await p.getByText(/Share this file for 7 days/).waitFor();await click('.aop-app-dialog-ok');
+ await p.waitForFunction(()=>window.testShares.length===1);
+ await p.getByRole('button',{name:'Client portal',exact:true}).first().click();
+ await p.getByRole('button',{name:/Revoke and delete/}).click();await click('.aop-app-dialog-ok');
+ await p.waitForFunction(()=>window.testShares.length===0);
+});
+await check('offline reconnect',async()=>{
+ await nav('caseList');await p.getByRole('button',{name:/Case file \/ /}).first().click();
+ await p.getByText(/Offline access \/ /).first().click();
+ await p.fill('#legalToolContent input[type=password]','fixture-password-2026');
+ await p.check('#legalToolContent input[type=checkbox]');
+ await p.getByRole('button',{name:/Save encrypted snapshot/}).click();await click('.aop-app-dialog-ok');
+ await p.getByText(/Local copy saved/).waitFor();
+ await p.evaluate(()=>{
+   window.officeSupabase={from:()=>({select:()=>({eq:()=>({single:async()=>({data:{data:{ecourtCases:[{cino:'MHTE000000000001',date_next_list:'2027-05-20'}]},revision:4}})})})})}
+ });
+ await context.setOffline(true);await context.setOffline(false);await p.getByText(/Offline copy refreshed/).waitFor();
+ const text=await p.evaluate(()=>AOPBriefVault.read(localStorage.getItem(AOPBriefVault.storageKey),'fixture-password-2026'));assert(text.includes('2027-05-20'));
 });
 await nav('dashboard');await click('#homeLegalGrid [data-tab=documentStudio]');await visible('#ds-files input, #ds-files + *, #ds-scanPanel');
 for(const [lang,word] of [['eng','COURT NOTICE'],['mar','न्यायालय']])await check('OCR '+lang,async()=>{

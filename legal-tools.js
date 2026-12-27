@@ -99,13 +99,28 @@ async function clientPortal(host){
  async function refresh(){
   list.replaceChildren();
   try{
-   const {data,error}=await api().select("id,owner_id,recipient_id,brief,created_at,expires_at").order("created_at",{ascending:false});
+   const {data,error}=await api().select("id,owner_id,recipient_id,brief,created_at,expires_at,document_path,document_id").order("created_at",{ascending:false});
    if(error)throw error;
    if(!data.length)appendEmpty(list,"No shared updates.");
    for(const row of data){
     const sent=row.owner_id===user,item=E("article","legal-record");
     item.style.overflowWrap="anywhere";
     item.append(E("strong","",sent?"Sent to "+row.recipient_id:"From "+row.owner_id),E("p","",row.brief),E("small","","Access ends "+new Date(row.expires_at).toLocaleString("en-IN")));
+    if(row.document_id&&row.document_path){
+     item.append(E("small","","Case file · "+row.document_path.split("/")[1]));
+     if(!sent)item.append(B("Download file / डाउनलोड",async()=>{
+      if(window.cloud?.userId!==user||!item.isConnected)return;
+      try{
+       const {data:blob,error}=await window.officeSupabase.storage.from("case-documents").download(row.document_path,{}, {cache:"no-store"});
+       if(error||!blob||blob.size>5242880||!item.isConnected||window.cloud?.userId!==user)throw Error();
+       const ext=row.document_path.split(".").pop();
+       if(!["pdf","jpg","png"].includes(ext))throw Error();
+       const a=E("a"),url=URL.createObjectURL(new Blob([blob],{type:"application/octet-stream"}));
+       a.href=url;a.download="Case-document."+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+       state.textContent="Download requested. Keep the file private."
+      }catch{state.textContent="File unavailable. Check access, expiry and connection."}
+     },"gold"))
+    }
     if(sent)item.append(B("Revoke and delete",async()=>{
      if(busy||!await window.AOPDialog.confirm("Delete this update and revoke access?"))return;
      try{const {data,error}=await api().delete().eq("owner_id",user).eq("id",row.id).select("id");if(error||data.length!==1)throw Error();item.remove();state.textContent="Revoked."}catch{state.textContent="Revocation unconfirmed. Refresh and retry."}
@@ -116,26 +131,65 @@ async function clientPortal(host){
  }
  await refresh()
 }
+// Opt-in refresh is confined to the open, visible case. No private data is written to the server.
+function briefText(c){
+ return ["Saved "+new Date().toLocaleString("en-IN"),c.cino,partyDisplay(c),c.establishment_name,c.purpose_name,"Next saved date: "+(c.date_next_list||"—"),"Disposal: "+(c.date_of_decision||"—")].join("\n")
+}
+let stopBriefRefresh=()=>{};
+function refreshWhenOnline(panel,user,cnr,seal,previous,msg){
+ stopBriefRefresh();
+ let running=false,closed=false;
+ const vault=window.AOPBriefVault;
+ const active=()=>!closed&&panel.isConnected&&panel.open&&!document.hidden&&!document.body.classList.contains("locked")&&window.cloud?.userId===user&&window.cloud.permission==="owner"&&localStorage.getItem(vault.storageKey)===previous;
+ function stop(){
+  closed=true;window.removeEventListener("online",refresh);window.removeEventListener("pagehide",stop);
+  document.removeEventListener("visibilitychange",hide);panel.removeEventListener("toggle",hide);
+  if(stopBriefRefresh===stop)stopBriefRefresh=()=>{};
+  msg.textContent="Auto-refresh stopped. Your last saved offline copy remains until removed."
+ }
+ function hide(){if(document.hidden||!panel.open)stop()}
+ async function refresh(){
+  if(running)return;
+  running=true;
+  try{
+   if(!active()){stop();return}
+   const {data,error}=await window.officeSupabase.from("practice_state").select("data,revision").eq("user_id",user).single();
+   if(error||!data||data.revision<window.cloud.revision)throw Error();
+   const matches=(data.data.ecourtCases||[]).filter(x=>String(x.cino).toUpperCase()===cnr);
+   if(matches.length!==1){stop();msg.textContent="Case unavailable. Review or remove your saved copy.";return}
+   const next=await seal(briefText(matches[0]));
+   if(!active()){stop();return}
+   localStorage.setItem(vault.storageKey,next);previous=next;
+   msg.textContent="Offline copy refreshed from the cloud. / ऑफलाइन प्रत अद्ययावत झाली."
+  }catch{if(!closed)msg.textContent="Refresh failed. Last saved copy retained."}
+  finally{running=false}
+ }
+ window.addEventListener("online",refresh);window.addEventListener("pagehide",stop);
+ document.addEventListener("visibilitychange",hide);panel.addEventListener("toggle",hide);stopBriefRefresh=stop
+}
 function offlinePanel(host,c){
  const panel=E("details","legal-record"),pass=E("input"),label=E("label","legal-field","Separate offline passphrase (14+ characters)"),msg=E("p","legal-muted"),link=E("a","btn light","Open offline copy");
  link.href="/case-offline.html";pass.type="password";pass.autocomplete="new-password";label.append(pass);
- const text=["Saved "+new Date().toLocaleString("en-IN"),c.cino,partyDisplay(c),c.establishment_name,c.purpose_name,"Next saved date: "+(c.date_next_list||"—"),"Disposal: "+(c.date_of_decision||"—")].join("\n");
+ const option=E("label","legal-field","Refresh this copy on reconnect while this panel stays open and visible / कनेक्शन आल्यावर प्रत अद्ययावत करा"),auto=E("input");
+ auto.type="checkbox";option.append(auto);auto.onchange=()=>{if(!auto.checked)stopBriefRefresh()};
  const btn=B("Save encrypted snapshot",async()=>{
-  const vault=window.AOPBriefVault;
+  const vault=window.AOPBriefVault,user=window.cloud.userId,text=briefText(c);
   if(pass.value.trim().length<14){msg.textContent="Choose a longer passphrase.";return}
   btn.disabled=true;
   try{
    if(!vault||!navigator.serviceWorker?.controller||!window.caches)throw Error();
    if(!await window.AOPDialog.confirm("Replace the device’s one offline copy with these details? This copy remains after logout.\n"+text))return;
-   const encrypted=await vault.seal(text,pass.value);
+   const seal=await vault.sessionSealer(pass.value),encrypted=await seal(text);
    const cache=await caches.open("aop-brief-shell-v1");
    await cache.addAll(["/case-offline.html","/brief-vault.js"]);
-   localStorage.setItem(vault.storageKey,encrypted);
+   if(!panel.isConnected||!panel.open||document.hidden||window.cloud?.userId!==user||window.cloud.permission!=="owner")return;
+   stopBriefRefresh();localStorage.setItem(vault.storageKey,encrypted);
+   if(auto.checked)refreshWhenOnline(panel,user,String(c.cino).toUpperCase(),seal,encrypted,msg);
    msg.textContent="Local copy saved. Bookmark the offline page and verify offline access before relying on it."
   }catch{msg.textContent="Offline storage unavailable. Refresh online or use a supported browser."}
   finally{pass.value="";btn.disabled=false}
  });
- panel.append(E("summary","","Offline access / ऑफलाइन प्रत"),E("p","legal-muted","Personal devices only. One encrypted, read-only copy per browser, shared across logins. No password recovery or automatic sync."),label,btn,link,msg);host.append(panel)
+ panel.append(E("summary","","Offline access / ऑफलाइन प्रत"),E("p","legal-muted","Personal devices only. One encrypted, read-only copy per browser, shared across logins. No password recovery. Optional refresh stops when you leave or hide this panel. Save again to restart."),label,option,btn,link,msg);host.append(panel)
 }
 function caseFinance(host){
  host.append(heading("Case profit & loss / जमा खर्च","Select this case’s invoices and direct costs for a cash basis report. Save links to remember your selection. Each item can belong to one case. Edit saved links here to update the original invoice or wallet. Uncheck and save to unlink. Transfers, contributions and separate receipts are excluded to prevent double counting."));
@@ -273,7 +327,7 @@ function fileView(host){
   const b=B(label,async()=>{if(section===id||!await canLeave())return;section=id;search="";renderView()},section===id?"gold":"light");
   b.setAttribute("aria-pressed",String(section===id));nav.append(b)
  }
- tab("","Summary / सारांश");tab("docs","Documents");tab("finance","Profit & loss");
+ tab("","Summary / सारांश");tab("docs","Documents");tab("finance","Profit & loss");nav.append(B("Client portal",()=>choose("portal")));
  for(const key of fileKeys)tab(key,modules.find(m=>m.id===key).name+" ("+linkedRows(key).length+")");
  if(section==="finance"){caseFinance(host);return}
  if(section==="docs"){window.AOPCaseDocuments.mount(host,c,()=>ctx.canSave()&&!busy);return}
@@ -567,6 +621,7 @@ function calcView(host){
  select.onchange=draw;draw();
 }
 function renderView(){
+ stopBriefRefresh();
  if(!ctx)return;const host=$("legalToolContent"),catalog=$("legalCatalog");if(!host||!catalog)return;editor=null;const direct=!!$("homeLegalGrid");catalog.hidden=direct||!!active;host.hidden=!active;host.replaceChildren();if($("legalBack"))$("legalBack").hidden=direct||!active;const current=modules.find(x=>x.id===active);const toolLabel=current?current.name:"All tools";$("legalSelected").textContent=toolLabel;$("legalSelected").dataset.aopUi=toolLabel;window.AOPL10n?.mark($("legalSelected"),toolLabel);
  try{if((registers[active]||["casefile","conflicts"].includes(active))&&window.cloud?.permission!=="owner"){appendEmpty(host,"Office owner access required.");return}if(!active){if(!direct)renderCatalog();return}if(active==="portal")clientPortal(host);else if(active==="casefile")fileView(host);else if(active==="conflicts")conflictView(host);else if(active==="preparation")prepView(host);else if(active==="calculator")calcView(host);else if(configs[active])genericView(host,active)}
  catch(e){host.append(E("div","legal-empty",e.message||"Unable to load this tool."));message("Please export a backup before changing invalid data.",true)}
