@@ -18,10 +18,24 @@ global.v6CaseTimeline=()=>el('details');
 const root='../';
 for(const name of ['case-search','legal-tools'])require('./'+root+name+'.js');
 const a={cino:"MHTE000000000001",petparty_name:"अजय",resparty_name:"John",date_next_list:"2027-01-08",establishment_name:"Test Court"},b={cino:"MHTE000000000002"};
-const db={ecourtCases:[a,b],settings:{name:"Test"},clients:[],invoices:[{id:'inv1',received:35000,due:15000}],officeExpenses:[{amount:7500}],legalWorkspaceV1:{evidence:[{id:"other",title:"Other File",caseRef:b.cino}]}};
+const db={ecourtCases:[a,b],settings:{name:"Test"},clients:[],invoices:[{id:'inv1',number:'B1',total:50000,received:35000,due:15000}],officeExpenses:[{amount:7500,description:'Courier',date:'2026-12-27',account:'Cash'}],legalWorkspaceV1:{evidence:[{id:"other",title:"Other File",caseRef:b.cino}]}};
 const api=AOPLegalTools;
 let saves=0;
-api.start({getData:()=>db,canWrite:true,canSave:()=>true,today:()=>"2026-12-27",persist:async()=>!!++saves,navigateTool:api.setTool});
+// Exercise the shipped save path with a local queue. No network or real receipts.
+const core=fs.readFileSync(require.resolve("../office-core.js"),"utf8");
+const part=(a,b)=>{const i=core.indexOf(a),j=core.indexOf(b,i);assert(i>=0&&j>i);return core.slice(i,j)};
+let writes=0;
+const saveCaseFinance=new Function("db","save",`
+ const writable=true,failed=false,editingInvoiceId=null,queue=Promise.resolve(),feeMode=()=>"off";
+ let feePaymentBusy=false;
+ function cashRender(){}function renderInvoices(){}function renderDashboard(){}
+ ${core.match(/function feeRound.*$/m)[0]}
+ ${core.match(/function reminderDateValid.*$/m)[0]}
+ ${part("function feeReceiptEvent(","function feeReceiptText(")}
+ ${part("async function saveCaseFinance(","async function recordPayment(")}
+ return saveCaseFinance;
+`)(db,()=>writes++);
+api.start({saveCaseFinance,getData:()=>db,canWrite:true,canSave:()=>true,today:()=>"2026-12-27",persist:async()=>!!++saves,navigateTool:api.setTool});
 const click=async t=>{const btn=h.all().find(x=>x.tag==='button'&&x.textContent.startsWith(t));assert(btn,t);await btn.onclick()};
 const txt=()=>h.all().map(x=>x.textContent).join(' ');
 const field=k=>byId('legalEdit-'+k);
@@ -50,8 +64,26 @@ async function add(tab,values={},valid=true){
  await click("Save case links");assert.equal(saves,10);
  assert.equal(db.invoices[0].received,35000);assert.equal(db.officeExpenses[0].amount,7500);
  db.officeExpenses.unshift({amount:1});db.invoices[0].received=36000;
- api.openFile(a);await click("Profit & loss");assert(txt().includes("28,500.00"));assert.deepEqual(boxes().map(x=>x.checked),[true,false,true]);
- api.openFile(b);await click("Profit & loss");assert.deepEqual(boxes().map(x=>x.disabled),[true,false,true]);
+ api.openFile(a);await click("Profit & loss");assert(txt().includes("28,500.00"));assert.deepEqual(boxes().map(x=>x.checked),[true,true,false]);
+ const input=n=>h.all().find(x=>x.name===n);
+ const submit=()=>h.all().find(x=>x.tag==="form").onsubmit({preventDefault(){}});
+ await click("Edit fee");input("figure").value="50001";await submit();assert.equal(writes,0);
+ input("figure").value="40000.25";AOPDialog.confirm=async()=>false;await submit();assert.equal(writes,0);
+ AOPDialog.confirm=async()=>true;await submit();const inv=db.invoices[0];
+ assert.equal(writes,1);assert.equal(inv.due,9999.75);assert.equal(inv.lastPaymentReceipt.amount,4000.25);
+ assert(txt().includes("32,500.25"));await click("Edit fee");input("figure").value="0";await submit();
+ assert.equal(inv.status,"Unpaid");assert.equal(inv.due,50000);assert(!inv.lastPaymentReceipt);
+ await click("Edit expense");input("figure").value="200.50";input("day").value="2026-02-30";
+ await submit();assert.equal(writes,2);input("day").value="2026-12-26";input("detail").value="प्रवास";
+ await submit();assert.equal(writes,3);const exp=db.officeExpenses[1];
+ assert.equal(exp.amount,200.5);assert.equal(exp.description,"प्रवास");assert.equal(exp.account,"Cash");
+ assert(txt().includes("200.50"));assert.equal(db.officeExpenses[0].amount,1);
+ const patch={amount:10,description:"Test",date:exp.date};
+ await assert.rejects(saveCaseFinance(b.cino,"expense",exp,JSON.stringify(exp),patch));
+ await assert.rejects(saveCaseFinance(a.cino,"expense",exp,"stale",patch));
+ cloud.permission="reader";await assert.rejects(saveCaseFinance(a.cino,"expense",exp,JSON.stringify(exp),patch));
+ cloud.permission="owner";assert.equal(writes,3);
+ api.openFile(b);await click("Profit & loss");assert.deepEqual(boxes().map(x=>x.disabled),[true,false,true]);assert(!txt().includes("Edit fee"));
  api.openFile(a);await click("Profit & loss");boxes().forEach(x=>x.checked=false);
  cloud.permission="reader";await click("Save case links");assert.equal(saves,10);
  cloud.permission="owner";await click("Save case links");assert.equal(db.legalWorkspaceV1.financeLinks.length,0);
@@ -73,5 +105,5 @@ async function add(tab,values={},valid=true){
  recipientBox.value=recipient;await click("Review and share");assert.equal(shared.brief,"Public update");
  await click("Revoke");assert.equal(removed,"brief");
  cloud.permission='reader';api.openFile(a);assert(txt().includes("owner access required"));
- console.log("PASS: linked records, drafts, privacy, timeline, date guards, conflict search, finance and owner guard",saves,"fixture saves")
+ console.log("PASS: linked records, drafts, privacy, timeline, date guards, conflict search, finance and owner guard",saves,"fixture saves",writes,"financial updates")
 })().catch(e=>{console.error(e);process.exitCode=1});

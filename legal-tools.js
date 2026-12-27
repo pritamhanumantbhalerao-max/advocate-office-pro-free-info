@@ -138,7 +138,7 @@ function offlinePanel(host,c){
  panel.append(E("summary","","Offline access / ऑफलाइन प्रत"),E("p","legal-muted","Personal devices only. One encrypted, read-only copy per browser, shared across logins. No password recovery or automatic sync."),label,btn,link,msg);host.append(panel)
 }
 function caseFinance(host){
- host.append(heading("Case profit & loss / जमा खर्च","Select this case’s invoices and direct costs for a cash basis report. Save links to remember your selection. Each item can belong to one case. Uncheck and save to unlink. Transfers, contributions and separate receipts are excluded to prevent double counting."));
+ host.append(heading("Case profit & loss / जमा खर्च","Select this case’s invoices and direct costs for a cash basis report. Save links to remember your selection. Each item can belong to one case. Edit saved links here to update the original invoice or wallet. Uncheck and save to unlink. Transfers, contributions and separate receipts are excluded to prevent double counting."));
  const summary=E("div","legal-record"),list=E("div","legal-record-list"),selected=[];
  const ref=fileRef.toUpperCase(),data=ctx.getData(),links=rows("financeLinks");
  const saved=new Map(),counts=new Map();
@@ -152,7 +152,7 @@ function caseFinance(host){
  }
  const feedback=E("p","legal-muted");feedback.setAttribute("role","status");
  const save=B("Save case links / निवड जतन करा",async()=>{
-  if(busy||save.disabled)return;
+  if(busy||save.disabled||editor)return;
   const picked=selected.filter(r=>r.box.checked&&!r.box.disabled);
   if(!await window.AOPDialog.confirm("Save "+picked.length+" links for "+ref+"? This replaces the prior selection, including any missing items. Amounts and payments stay unchanged."))return;
   if(busy||!save.isConnected||fileRef.toUpperCase()!==ref||window.cloud?.permission!=="owner"||!ctx.canSave()||!ctx.canWrite||ctx.getData()!==data||root().financeLinks!==initial||picked.some(r=>!(r.kind==="invoice"?data.invoices:data.officeExpenses).includes(r.x)||idOf(r.x,r.kind)!==r.key)){
@@ -177,8 +177,8 @@ function caseFinance(host){
   }catch{feedback.textContent="Could not save links. Reopen this case."}
   finally{save.disabled=false}
  },"gold");
- const initial=root().financeLinks;
- host.append(summary,save,feedback,list);
+ const initial=root().financeLinks,linked=E("div","legal-record-list");
+ host.append(summary,save,feedback,linked,E("p","legal-muted","Other entries · Select and save to edit here / नोंद निवडा आणि आधी जतन करा"),list);
  const amount=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);
  function refresh(){
   let paid=0,due=0,cost=0;
@@ -186,21 +186,82 @@ function caseFinance(host){
   summary.replaceChildren();
   for(const [label,total] of [["Received",paid],["Outstanding",due],["Direct expenses",cost],["Net cash income",paid-cost]])summary.append(E("p","",label+" · "+amount(total)));
  }
+ function openEdit(row,x,kind,box,original){
+  if(editor){editor.scrollIntoView({block:"nearest"});return}
+  if(busy||!ctx.canWrite||!ctx.canSave()||window.cloud?.permission!=="owner")return;
+  if(selected.some(r=>r.box.checked!==(saved.get(r.key)===ref&&!r.box.disabled))){
+   feedback.textContent="Save case links or undo selection changes first. / आधी निवड जतन करा.";feedback.scrollIntoView({block:"nearest"});return
+  }
+  if(!box.checked||JSON.stringify(x)!==original){feedback.textContent="Reopen the case to see current figures.";return}
+  const invoice=kind==="invoice",form=E("form","legal-record"),note=E("p","legal-muted");
+  editor=form;note.setAttribute("role","status");
+  form.append(E("strong","",invoice?"Edit received fee / जमा फी बदला":"Edit expense / खर्च बदला"));
+  function input(name,title,type,value){
+   const el=E("input"),label=E("label","legal-field",title);
+   el.type=type;el.name=name;el.required=true;el.value=String(value??"");label.append(el);form.append(label);return el
+  }
+  const value=input("figure",invoice?"Total received so far (₹) / आजपर्यंत जमा":"Amount (₹) / रक्कम","number",invoice?x.received||0:x.amount);
+  value.min=invoice?"0":"0.01";value.step="0.01";
+  let date,desc;
+  if(invoice){
+   value.max=String(cents(x.total)/100);
+   form.append(E("p","legal-muted","Invoice total · "+amount(cents(x.total))+" · Enter the total received to date."))
+  }else{
+   date=input("day","Date / तारीख","date",x.date);
+   desc=input("detail","Description / तपशील","text",x.description)
+  }
+  const submit=E("button","btn gold","Save changes / बदल जतन करा");submit.type="submit";
+  const cancel=B("Cancel / रद्द करा",()=>{if(!busy){editor=null;form.remove()}});
+  const actions=E("div","legal-actions");actions.append(submit,cancel);form.append(note,actions);row.append(form);
+  value.focus();
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(busy||editor!==form||submit.disabled)return;
+   const raw=value.value.trim(),n=Number(raw),paise=cents(n);
+   if(!/^\d+(?:\.\d{1,2})?$/.test(raw)||!Number.isSafeInteger(paise)||(invoice?paise>cents(x.total):paise<=0)){
+    note.textContent="Check amount and invoice limit. / रक्कम तपासा.";return
+   }
+   if(!invoice&&(!validDay(date.value)||!desc.value.trim())){note.textContent="Enter a valid date and description.";return}
+   const old=cents(invoice?x.received:x.amount),patch=invoice?{received:n}:{amount:n,date:date.value,description:desc.value.trim()};
+   if(old===paise&&(invoice||(x.date===patch.date&&x.description===patch.description))){note.textContent="No changes. / बदल नाही.";return}
+   const detail=invoice?"Invoice "+x.number+" · Received "+amount(old)+" → "+amount(paise)+" · Due "+amount(cents(x.total)-paise)+(paise>old?"\nReceipt delivery follows your existing settings and consent.":""):
+    "Office Wallet · "+x.date+" "+x.description+" "+amount(old)+" → "+patch.date+" "+patch.description+" "+amount(paise);
+   submit.disabled=true;
+   try{
+    if(!await window.AOPDialog.confirm(ref+"\n"+detail+"\nUpdate the original record? / मूळ नोंद बदलायची आहे का?"))return;
+    if(busy||editor!==form||!form.isConnected||ctx.getData()!==data||fileRef.toUpperCase()!==ref||!ctx.canSave()||window.cloud?.permission!=="owner")return;
+    busy=true;note.textContent="Saving…";
+    try{
+     if(!await ctx.saveCaseFinance(ref,kind,x,original,patch)){note.textContent="Cloud save failed. Export Backup before reloading.";return}
+     renderView();message("Case figures updated. / जमा खर्च सुधारला.")
+    }finally{busy=false}
+   }catch(err){note.textContent=err.message||"Verify the record before retrying."}
+   finally{submit.disabled=false}
+  }
+ }
  function add(x,kind,label,paid,due,cost){
-  const box=E("input"),row=E("label","legal-record");box.type="checkbox";box.onchange=refresh;
+  const box=E("input"),row=E("div","legal-record"),line=E("label");box.type="checkbox";
+  box.onchange=()=>{if(editor||busy){box.checked=!box.checked;return}refresh()};
   const key=idOf(x,kind),owner=saved.get(key);
   const invalid=key?counts.get(key)!==1:kind==="invoice";
   box.disabled=invalid||!!(owner&&owner!==ref);
   box.checked=!box.disabled&&owner===ref;
   if(box.disabled)label+=invalid?" · Missing or duplicate ID":" · Linked to "+owner;
-  selected.push({x,kind,key,box,paid,due,cost});row.append(box,E("span","",label));list.append(row)
+  selected.push({x,kind,key,box,paid,due,cost});line.append(box,E("span","",label));row.append(line);(box.checked?linked:list).append(row);
+  if(box.checked&&ctx.canWrite&&ctx.canSave()&&ctx.saveCaseFinance){
+   if(x.staffPayment){row.append(E("p","legal-muted","Edit staff payments in Payroll."));return}
+   if(kind==="invoice"&&(x.total==null||!Number.isFinite(Number(x.total)))){row.append(E("p","legal-muted","Check the total in Invoices."));return}
+   const original=JSON.stringify(x),buttons=E("div","legal-actions");
+   buttons.append(B(kind==="invoice"?"Edit fee / फी बदला":"Edit expense / खर्च बदला",()=>openEdit(row,x,kind,box,original)));row.append(buttons)
+  }
  }
  const cents=n=>Math.round(Number(n||0)*100);
  for(const x of data.invoices)add(x,"invoice",[x.number,x.client,x.caseNo,x.court,x.date,amount(cents(x.received))].filter(Boolean).join(" · "),cents(x.received),cents(x.due),0);
  for(const x of data.officeExpenses)add(x,"expense",["Expense",x.date,x.description,amount(cents(x.amount))].join(" · "),0,0,cents(x.amount));
  const missing=[...saved].filter(([k,id])=>id===ref&&counts.get(k)!==1).length;
  if(missing)feedback.textContent=missing+" missing or ambiguous links excluded. Review before saving.";
- if(!selected.length)appendEmpty(list,"No invoices or expenses.");refresh();
+ if(!linked.children.length)linked.hidden=true;
+ if(!list.children.length)appendEmpty(list,selected.length?"All entries linked.":"No invoices or expenses.");refresh();
 }
 
 function fileView(host){

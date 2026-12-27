@@ -438,6 +438,41 @@ function preview(x){let s=db.settings;let p=$('invoicePreview');p.innerHTML=`<di
 <path d="M17 52Q28 60 39 52M61 52Q72 60 83 52" fill="none" stroke="#f3d58c" stroke-width="2"/>
 <path d="M42 20H58" stroke="#f3d58c" stroke-width="3" stroke-linecap="round"/>
 </svg></div><div><h2>${esc(s.name||'Advocate')}</h2><div class="subtitle">ADVOCATE &amp; LEGAL SERVICES</div><div class="office">${esc(s.address||'')}<br>${esc(s.contact||'')}<br>${s.enroll?'Enrollment No.: '+esc(s.enroll):''}</div></div></div><div class="legal-title"><div><h2>PROFESSIONAL FEE BILL</h2><small>व्यावसायिक वकील फी बिल</small></div><div><b>${esc(x.number)}</b><br>Date: ${esc(x.date)}<br>Due: ${esc(x.dueDate)}</div></div><div class="legal-client"><small>BILL TO / पक्षकार</small><br><strong>${esc(x.client)}</strong><br>${esc(x.phone)}<br>Case No. / प्रकरण क्र.: ${esc(x.caseNo||'—')}<br>Court / न्यायालय: ${esc(x.court||'—')}</div><div class="invoice-items"><table><thead><tr><th>#</th><th>Description</th><th>Qty</th><th>Rate</th><th class="right">Amount</th></tr></thead><tbody>${x.items.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.description)}</td><td>${it.qty}</td><td>${money(it.rate)}</td><td class="right">${money(it.amount)}</td></tr>`).join('')}</tbody></table></div><div class="totalbox"><div class="totalrow"><span>Subtotal</span><b>${money(x.subtotal)}</b></div><div class="totalrow"><span>Discount</span><b>${money(x.discount)}</b></div><div class="totalrow grand"><span>Total</span><b>${money(x.total)}</b></div><div class="totalrow"><span>Received</span><b>${money(x.received)}</b></div><div class="totalrow balance-line"><span>Balance Due / बाकी</span><b>${money(x.due)}</b></div></div><div style="margin-top:15px"><b>Payment Status:</b> ${esc(x.status)} &nbsp; <b>Mode:</b> ${esc(x.paymentMode)}<br><b>Notes:</b> ${esc(x.notes||'-')}</div><div class="invoice-footer"><div>${s.upi?'UPI: '+esc(s.upi):'Thank you.'}<br><small>Computer-generated fee invoice.</small></div><div class="signature">${brandingImage(s.signature,'invoice-signature','Authorized signature')}${brandingImage(s.stamp,'invoice-stamp','Office stamp')}<b>${esc(s.name||'Advocate')}</b><small>Authorized Signature / स्वाक्षरी</small></div></div><div class="footnote">PROFESSIONAL FEE BILL · COMPUTER GENERATED</div></article>`;showTab('invoicePreview')}
+// Case file edits use the same versioned office save queue and receipt rules as the invoice screen.
+async function saveCaseFinance(ref,kind,entry,original,patch){
+ const invoice=kind==="invoice",records=invoice?db.invoices:db.officeExpenses;
+ const keyOf=x=>invoice?x.id:x.p3ExpenseId;
+ const key=kind+":"+keyOf(entry);
+ const links=db.legalWorkspaceV1?.financeLinks?.filter(row=>row.items.includes(key))||[];
+ if(!writable||cloud.permission!=="owner"||failed||feePaymentBusy||(!invoice&&kind!=="expense")||
+    !keyOf(entry)||!records.includes(entry)||records.filter(x=>keyOf(x)===keyOf(entry)).length!==1||
+    links.length!==1||links[0].id!==ref||JSON.stringify(entry)!==original||
+    db.ecourtCases.filter(c=>String(c.cino).toUpperCase()===ref).length!==1)
+  throw Error("Access or record changed. Reopen the case before editing.");
+ const n=invoice?patch.received:patch.amount;
+ if(!Number.isFinite(n)||n<0||!Number.isSafeInteger(Math.round(n*100))||feeRound(n)!==n)throw Error("Check the amount.");
+ if(invoice){
+  if(editingInvoiceId===entry.id)throw Error("Finish the open invoice edit first.");
+  if(!Number.isFinite(Number(entry.total))||entry.total==null||n>feeRound(entry.total))throw Error("Check the invoice total.");
+ }else if(entry.staffPayment||n<=0||!reminderDateValid(patch.date)||!patch.description?.trim())throw Error("Check expense details. Use Payroll for staff payments.");
+ feePaymentBusy=true;
+ try{
+  let event;
+  if(invoice){
+   const previous=Number(entry.received)||0;
+   const updated={...entry,received:n,due:feeRound(feeRound(entry.total)-n)};
+   updated.status=updated.due===0?"Paid":n===0?"Unpaid":"Partial";
+   event=feeReceiptEvent(updated,previous);
+   if(!event&&feeRound(previous)!==n){delete updated.lastPaymentReceipt;delete entry.lastPaymentReceipt}
+   Object.assign(entry,updated)
+  }else Object.assign(entry,{amount:n,date:patch.date,description:patch.description.trim()});
+  save();await queue;
+  if(failed)return false;
+  try{if(invoice)renderInvoices();else cashRender();renderDashboard()}catch{window.AOPDialog.toast("Saved. Refresh to update the dashboard.")}
+  if(event&&feeMode()!=="off")await feeAfterPayment(entry.id,event);
+  return true
+ }finally{feePaymentBusy=false}
+}
 async function recordPayment(id){if(!writable||failed||feePaymentBusy)return;const x=db.invoices.find(i=>i.id===id);if(!x)return;let n=await window.AOPDialog.prompt('Enter additional payment received (₹):',String(x.due),'decimal');if(n===null||!db.invoices.includes(x)||feePaymentBusy)return;n=feeRound(n);if(!Number.isFinite(n)||n<=0||n>feeRound(x.due)){window.AOPDialog.alert('Valid amount up to balance due is required.');return}feePaymentBusy=true;try{const previous=Number(x.received)||0;x.received=feeRound(previous+n);x.due=feeRound(x.total-x.received);x.status=x.due===0?'Paid':'Partial';const event=feeReceiptEvent(x,previous);save();await queue;if(failed)return;renderInvoices();renderDashboard();if(event&&feeMode()!=='off')await feeAfterPayment(id,event);else window.AOPDialog.toast('Payment saved.');}finally{feePaymentBusy=false}}
 async function deleteInvoice(id){if(await window.AOPDialog.confirm(aopUiText('Delete this invoice permanently?'))){db.invoices=db.invoices.filter(x=>x.id!==id);save();renderInvoices();renderDashboard()}}
 function renderClients(){invoiceClientPicker?.refresh();$('clientRows').innerHTML=db.clients.map((c,i)=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${esc(c.caseNo)}</td><td>${esc(c.court)}</td><td><button class="btn gold" onclick="invoiceForClient(${i})">New Invoice</button> <button class="btn danger" onclick="deleteClient(${i})">Delete</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No clients saved.</td></tr>'}
@@ -966,7 +1001,7 @@ try {
   }
 }catch(e){console.warn('Premium view unavailable',e)}
 try {
- if(window.AOPLegalTools&&$('legalWorkspace'))window.AOPLegalTools.start({getData:()=>db,canWrite:writable,canSave:()=>writable&&!failed,persist:async()=>{if(!writable||failed)return false;save();await queue;return !failed},showTab,navigateTool:id=>navigateOffice("legalWorkspace",id),goBack:officeBack,today});
+ if(window.AOPLegalTools&&$('legalWorkspace'))window.AOPLegalTools.start({saveCaseFinance,getData:()=>db,canWrite:writable,canSave:()=>writable&&!failed,persist:async()=>{if(!writable||failed)return false;save();await queue;return !failed},showTab,navigateTool:id=>navigateOffice("legalWorkspace",id),goBack:officeBack,today});
 }catch(e){console.warn('Legal Workspace unavailable',e);if($('legalStatus'))$('legalStatus').textContent='Legal Workspace could not start. Refresh the office.';}
 try{if(window.AOPStaff&&$('staffWorkspace'))window.AOPStaff.start({getData:()=>db,canSave:()=>writable&&!failed&&cloud.permission==='owner',persist:async()=>{if(!writable||failed||cloud.permission!=='owner')return false;save();await queue;return !failed},today});else if($('staffWorkspace'))$('staffWorkspace').textContent='Staff Management could not load. Please refresh.';}catch(e){console.warn('Staff Management unavailable',e);if($('staffWorkspace'))$('staffWorkspace').textContent='Staff Management could not load. Please refresh.';}
 try{window.AOPDocumentStudio?.start({getData:()=>db,userId:()=>cloud.userId,canSave:()=>writable&&!failed&&cloud.permission==='owner',persist:async()=>{if(!writable||failed||cloud.permission!=='owner')return false;save();await queue;return !failed},today});}catch(e){console.warn('Document Studio unavailable',e);$('documentWorkspace').textContent='Document Studio could not start. Please refresh.';}
