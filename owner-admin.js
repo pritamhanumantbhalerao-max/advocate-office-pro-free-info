@@ -79,7 +79,7 @@ function accountPlanLabel(id){const s=accountBilling[id];if(!s)return "Unavailab
 
 function val(id,v){$(id).textContent=String(v??"—");}
 function setPanel(id){panel=id;for(const b of document.querySelectorAll("[data-panel]")){const yes=b.dataset.panel===id;b.classList.toggle("selected",yes);b.setAttribute("aria-pressed",String(yes));if(yes){const title=b.dataset.aopAdminTitle||b.textContent;val("panelTitle",title);$("panelTitle").dataset.aopUi=title;window.AOPL10n?.mark($("panelTitle"),title);}}for(const s of document.querySelectorAll("[data-view]"))s.hidden=s.dataset.view!==id;}
-function navigate(id){setPanel(id);if(panel==="support")run(loadTickets);if(panel==="notices")run(loadPush);if(panel==="revenue")run(loadAds);}
+function navigate(id){setPanel(id);if(panel==="support")run(loadTickets);if(panel==="notices")run(loadPush);}
 for(const b of document.querySelectorAll("[data-panel]"))b.addEventListener("click",()=>navigate(b.dataset.panel));for(const b of document.querySelectorAll("[data-open]"))b.addEventListener("click",()=>navigate(b.dataset.open));
 async function loadUsers(){
 const d=await api("list",{page,search});rows=d.users;accountBilling=Object.create(null);
@@ -152,7 +152,7 @@ async function loadBillingReadiness(){
  controls();
  }catch(e){target.textContent=e.message||"Readiness check failed.";}
 }
-async function load(){await Promise.all([loadUsers(),loadPlatform(),loadBillingReadiness()]);val("lastRefresh","Data refreshed "+date(new Date().toISOString()));$("overviewCsv").disabled=false;$("overviewPrint").disabled=false;if(panel==="support")await loadTickets();if(panel==="notices")await loadPush();if(panel==="revenue")await loadAds();}
+async function load(){await Promise.all([loadUsers(),loadPlatform(),loadBillingReadiness()]);val("lastRefresh","Data refreshed "+date(new Date().toISOString()));$("overviewCsv").disabled=false;$("overviewPrint").disabled=false;if(panel==="support")await loadTickets();if(panel==="notices")await loadPush();}
 $("clearSearch").addEventListener("click",()=>run(async()=>{$("search").value="";$("v6StatusFilter").value="all";$("v6UserSort").value="recent";search="";page=0;await loadUsers();}));
 $("overviewPrint").addEventListener("click",()=>{if(panel==="overview")window.print();});
 $("overviewCsv").addEventListener("click",()=>{const ids=[["Username accounts","total"],["Verified sessions","sessions"],["Blocked accounts","blocked"],["Unblocked accounts","v6Unblocked"],["Registrations (7 days)","week"],["Registrations (30 days)","month"],["Open support tickets","open"],["Legacy phone mappings","phone"],["Legacy email mappings","legacy"],["Registration status","signupStatus"],["Last refresh","lastRefresh"]];const quote=v=>'"'+String(v??"").replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';const csv=[["Metric","Value"],...ids.map(([n,id])=>[n,$(id).textContent])].map(r=>r.map(quote).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="advpro-platform-overview.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);});
@@ -165,7 +165,6 @@ $("ticketFilter").addEventListener("change",()=>run(async()=>{ticketPage=0;await
 async function loadPush(){const d=await pushApi("overview");val("pushCount",d.devices);$("pushSend").disabled=!d.devices||d.devices>d.limit;const list=$("pushHistory");list.replaceChildren();for(const x of d.dispatches)list.append(node("li",date(x.requested_at)+" · "+x.state+" · provider accepted "+x.accepted+" · failed "+x.failed+" · expired "+x.expired));if(!d.dispatches.length)list.append(node("li","No broadcasts yet."));}
 $("pushReload").addEventListener("click",()=>run(loadPush));
 $("pushSend").addEventListener("click",async()=>{if(!await confirmModal("Send one general platform-update notification to eligible opted-in browsers? Only one broadcast per India calendar day."))return;run(async()=>{const d=await pushApi("send");await loadPush();val("pushReport","Provider accepted "+d.accepted+" · Failed "+d.failed+" · Expired "+d.expired+". Acceptance does not confirm display on a device.");});});
-async function loadAds(){const d=await api("ad_snapshot");const root=$("adSnapshots");root.replaceChildren();for(const a of d.reports){const card=node("div","","item");card.append(node("strong",(a.source==="admob"?"AdMob":"AdSense")+" · "+a.scope),node("p",a.review_status),node("p","Period: "+a.period+" · Checked "+date(a.checked_at)));if(a.estimated_earnings!==null){card.append(node("p","Estimated earnings: "+new Intl.NumberFormat("en-IN",{style:"currency",currency:a.currency}).format(Number(a.estimated_earnings))),node("p","Ad requests: "+a.requests+" · Impressions: "+a.impressions));}else card.append(node("p","Earnings have not been checked for this site."));root.append(card);}if(!d.reports.length)root.append(node("p","No verified snapshot available."));}
 /* Enterprise directory: connected routes reuse the owner-authorized APIs above. */
 const enterpriseModules=[
 ["Accounts","User Management","Account search, profile, block and unblock.","accounts","connected"],
@@ -188,7 +187,6 @@ const enterpriseModules=[
 ["Legal","Import & Export","Owner-wide import activity reports.","","planned"],
 ["Operations","Automation Center","Dated task ledger, not live job controls.","tasks","provider"],
 ["Operations","Live Activity","Recent management audit, not live sessions.","security","connected"],
-["Growth","Marketing & Ads","Verified Google snapshots and provider links.","revenue","connected"],
 ["Growth","Communications","Announcements and opted-in push controls.","notices","connected"],
 ["Growth","Support Desk","Ticket search, reply and status updates.","support","connected"],
 ["Growth","App Release Center","Existing app version and APK link settings.","app","connected"],
