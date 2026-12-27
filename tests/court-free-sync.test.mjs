@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import "../court-free-sync.js";
+const {merge,validDay}=globalThis.AOPFreeCourtSync;
+const day="2026-12-27",id="MHPU230030762023",other="MHPU230030772023",base={cino:id,date_next_list:day,note:"private",representedRole:"Petitioner",officeTimelineV1:[{kind:"Created",at:"2026-12-01T00:00:00Z"}]};
+const newer={cino:id,date_next_list:"2027-01-10",note:"foreign",representedRole:"Respondent"};
+let m=merge([base],[newer],day,"2026-12-27T12:00:00Z");assert.equal(m.updated,1);assert.equal(m.cases[0].date_next_list,newer.date_next_list);assert.equal(m.cases[0].note,"private");assert.equal(m.cases[0].representedRole,"Petitioner");assert.equal(m.cases[0].officeTimelineV1.length,2);assert.equal(m.cases[0].officeTimelineV1.at(-1).changes[0].before,day);assert.equal(base.date_next_list,day);
+assert.equal(merge(m.cases,[newer],day).updated,0);
+for(const v of ["2026-12-27","2026-12-26","2027-02-30","",null])assert.equal(merge([base],[{...newer,date_next_list:v}],day).updated,0);
+assert.equal(merge([base],[{...newer,cino:other}],day).updated,0);
+assert.equal(merge([base],[{...newer,date_of_decision:"2026-12-27"}],day).updated,0);
+assert.equal(merge([base],[{...newer,case_status:"Disposed"}],day).updated,0);
+assert.equal(merge([{...base,date_of_decision:"2026-12-01"}],[newer],day).updated,0);
+assert.equal(merge([{...base,date_next_list:"2027-01-08"}],[newer],day).updated,0);
+assert.equal(merge([base],[newer,{...newer,date_next_list:"2027-01-11"}],day).updated,0);
+assert.equal(merge([base,base],[newer],day).updated,0);
+assert.equal(merge([base],[newer,newer],day).updated,1);
+assert.equal(validDay("2027-02-29"),false);
+console.log("Free court sync date, duplicate, disposed, privacy and audit tests passed.");

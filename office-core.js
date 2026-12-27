@@ -614,20 +614,42 @@ window.aopCourtImportFinish=(owner,token)=>{
    if(bytes.length>COURT_EXPORT_MAX)throw Error('Export file too large.');
    const raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes),rows=parseEC(raw);
    if(!rows.length&&raw.trim()!=='[]')throw Error('No valid eCourts case records found.');
-   // Wait for previous queued saves, then take an append-only snapshot.
-   await queue;if(owner!==courtImportOwner())throw Error('Office account changed or save unavailable.');
+   // Reconcile dates only from the selected export, and keep independent new-case import.
+   await queue;if(owner!==courtImportOwner()||document.querySelector('dialog[open]'))throw Error('Office account changed or editor is open. Sync again after closing it.');
    const old=db.ecourtCases||[],seen=new Set(old.map(x=>x.cino));const items=[];
-   for(const x of rows){if(seen.has(x.cino))continue;seen.add(x.cino);items.push(cleanExportCase(x))}
-   if(items.length){
-    const next=[...old,...items];if(JSON.stringify({...db,ecourtCases:next}).length>1900000)throw Error('Office storage limit. Download a backup before adding more cases.');
+   const result=window.AOPFreeCourtSync.merge(old,rows,today());const ambiguous=new Set(result.ambiguous);
+   for(const x of rows){if(seen.has(x.cino)||ambiguous.has(x.cino)||!(/^[A-Z]{4}[0-9]{12}$/.test(x.cino)))continue;seen.add(x.cino);items.push(cleanExportCase(x))}
+   if(items.length||result.updated){
+    const next=[...result.cases,...items];if(JSON.stringify({...db,ecourtCases:next}).length>1900000)throw Error('Office storage limit. Download a backup before adding more cases.');
     db.ecourtCases=next;save();await queue;if(failed)throw Error('Cloud save failed. Export backup before reloading.');
     renderCaseList();renderDashboard();
    }
-   t.state='success';t.message=items.length+' new case(s) imported; '+(rows.length-items.length)+' already saved or repeated. Existing cases unchanged.';
+   t.state='success';t.message=items.length+' new case(s); '+result.updated+' hearing date(s) updated from export; '+result.skipped+' existing case(s) unchanged. No API credits used.';
   }catch(e){t.state='error';t.message=String(e?.message||'Import failed.').slice(0,240)}
   finally{t.chunks=[];if(owner===courtImportOwner())deviceLinkStatus(owner,true,t.message)}
  })();return true;
 };
+
+// Explicit date-only browser import from a refreshed eCourts export. Never polls the court.
+if($('freeCourtDateFile'))$('freeCourtDateFile').onchange=async()=>{
+ const input=$('freeCourtDateFile'),status=$('freeCourtDateStatus'),owner=courtImportOwner(),f=input.files[0];if(!f)return;
+ input.disabled=true;
+ try{
+  if(!owner)throw Error('A writable signed-in office is required.');
+  if(f.size>COURT_EXPORT_MAX)throw Error('Export file too large.');
+  const raw=await f.text(),rows=parseEC(raw);if(!rows.length&&raw.trim()!=='[]')throw Error('No valid eCourts case records found.');
+  await queue;if(owner!==courtImportOwner()||document.querySelector('dialog[open]'))throw Error('Close the case editor and try again.');
+  const result=window.AOPFreeCourtSync.merge(db.ecourtCases||[],rows,today());
+  if(result.updated){
+   if(JSON.stringify({...db,ecourtCases:result.cases}).length>1900000)throw Error('Office storage limit. Download a backup before syncing.');
+   db.ecourtCases=result.cases;save();await queue;if(failed)throw Error('Cloud save failed. Export backup before reloading.');
+   renderCaseList();renderDashboard();
+  }
+  status.textContent=result.updated+' hearing date(s) updated; '+result.skipped+' matched case(s) unchanged. No API credits used.';
+ }catch(e){status.textContent='Date sync error: '+String(e?.message||'Unable to sync.').slice(0,180);}
+ finally{input.value='';input.disabled=false}
+};
+
 window.aopCourtImportResult=(owner,token)=>{
  const t=courtNativeTransfer;if(owner!==courtImportOwner()||!t||t.token!==token)return 'error';
  return t.state;
