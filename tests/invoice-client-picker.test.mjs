@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import "../invoice-client-picker.js";
+const {matches,uniqueExact}=globalThis.AOPInvoiceClientPicker;
+const a={name:"Asha Patil",phone:"98765 43210"},b={name:"आशा पाटील",phone:"9000000000"},c={name:"Asha Patil",phone:"98888",caseNo:"Fixture 2"},d={name:"Rahul"};
+assert.equal(matches([a,b,c,d],"asha").length,2);
+assert.equal(matches([a,b,c,d],"पाटील")[0],b);
+assert.equal(matches([a,b,c,d],"98765")[0],a);
+assert.equal(matches([a,b,c,d],"new arbitrary name").length,0);
+assert.equal(matches([a,b,c,d],"").length,0);
+assert.equal(uniqueExact([a,b,c,d],"asha patil"),null);
+assert.equal(uniqueExact([a,b,d]," ASHA PATIL "),a);
+assert.equal(matches([a,b,c,d],"asha patil",1).length,1);
+console.log("Invoice client picker matching, Marathi, duplicate identity, arbitrary name and limits passed.");
