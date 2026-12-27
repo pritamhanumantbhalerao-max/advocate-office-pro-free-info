@@ -49,3 +49,19 @@
   });
   queue();
 })();
+
+/* Match the content and Tools menu offsets to the visible bottom bar.
+   OfficeActivity already pads the WebView for Android navigation. */
+(()=>{
+  const nav=document.querySelector('nav.mobile-nav');
+  if(!nav)return;
+  const root=document.documentElement;
+  if(navigator.userAgent.includes('AdvProDailyReminder/1'))root.classList.add('office-native-insets');
+  const measure=()=>{
+    const h=nav.offsetHeight;
+    if(h)root.style.setProperty('--office-nav-height',h+'px');
+  };
+  measure();
+  if(typeof ResizeObserver==='function')new ResizeObserver(measure).observe(nav);
+  else window.addEventListener('resize',measure);
+})();

@@ -145,3 +145,12 @@ body.auth-page .auth-brand h1,body.auth-page .auth-brand .aop-secondary,header.a
 #dashboard #dashboardV4 .smart-action>span[aria-hidden=true]{color:inherit}
 header.aop-office-header #aopSecondaryLanguage{background:#154d43;color:white}
 @media(max-width:360px){#dashboard #dashboardV4 .aop-profile-avatar{width:32px;height:32px;min-width:32px;font-size:12px}}
+
+@media screen and (max-width:760px){
+ html{--office-safe-bottom:env(safe-area-inset-bottom,0px)}
+ html.office-native-insets{--office-safe-bottom:0px}
+ body[data-aop-lang-scope=office] nav.mobile-nav{padding:3px 4px calc(3px + var(--office-safe-bottom));align-items:stretch}
+ body[data-aop-lang-scope=office] nav.mobile-nav>button{min-height:52px!important;padding-block:3px;gap:3px}
+ body[data-aop-lang-scope=office]:not(.v6-immersive):not(.print-invoice){padding-bottom:calc(var(--office-nav-height,calc(60px + var(--office-safe-bottom))) + 6px)}
+ body[data-aop-lang-scope=office] #mobileMenu:not([hidden]){bottom:calc(var(--office-nav-height,calc(60px + var(--office-safe-bottom))) + 4px)!important}
+}
