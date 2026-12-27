@@ -75,14 +75,17 @@ function refreshWhenOnline(panel,user,cnr,seal,previous,msg){
  stopBriefRefresh();
  let running=false,closed=false;
  const vault=window.AOPBriefVault;
- const active=()=>!closed&&panel.isConnected&&panel.open&&!document.hidden&&!document.body.classList.contains("locked")&&window.cloud?.userId===user&&window.cloud.permission==="owner"&&localStorage.getItem(vault.storageKey)===previous;
+ const visible=()=>panel.isConnected&&panel.open&&!document.hidden&&!panel.closest(".hidden,[hidden]");
+ const active=()=>!closed&&visible()&&!document.body.classList.contains("locked")&&window.cloud?.userId===user&&window.cloud.permission==="owner"&&localStorage.getItem(vault.storageKey)===previous;
  function stop(){
-  closed=true;window.removeEventListener("online",refresh);window.removeEventListener("pagehide",stop);
+  observer.disconnect();closed=true;window.removeEventListener("online",refresh);window.removeEventListener("pagehide",stop);
   document.removeEventListener("visibilitychange",hide);panel.removeEventListener("toggle",hide);
   if(stopBriefRefresh===stop)stopBriefRefresh=()=>{};
   msg.textContent="Auto-refresh stopped. Your last saved offline copy remains until removed."
  }
- function hide(){if(document.hidden||!panel.open)stop()}
+ function hide(){if(!visible()||document.body.classList.contains("locked"))stop()}
+ const observer=new MutationObserver(hide);
+ for(const node of [document.body,panel.closest(".page")])if(node)observer.observe(node,{attributes:true,attributeFilter:["class","hidden"]});
  async function refresh(){
   if(running)return;
   running=true;
@@ -117,7 +120,7 @@ function offlinePanel(host,c){
    const seal=await vault.sessionSealer(pass.value),encrypted=await seal(text);
    const cache=await caches.open("aop-brief-shell-v1");
    await cache.addAll(["/case-offline.html","/brief-vault.js"]);
-   if(!panel.isConnected||!panel.open||document.hidden||window.cloud?.userId!==user||window.cloud.permission!=="owner")return;
+   if(!panel.isConnected||!panel.open||document.hidden||panel.closest(".hidden,[hidden]")||window.cloud?.userId!==user||window.cloud.permission!=="owner")return;
    stopBriefRefresh();localStorage.setItem(vault.storageKey,encrypted);
    if(auto.checked)refreshWhenOnline(panel,user,String(c.cino).toUpperCase(),seal,encrypted,msg);
    msg.textContent="Local copy saved. Bookmark the offline page and verify offline access before relying on it."

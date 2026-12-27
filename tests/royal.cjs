@@ -59,6 +59,8 @@ await check('offline reconnect',async()=>{
  });
  await context.setOffline(true);await context.setOffline(false);await p.getByText(/Offline copy refreshed/).waitFor();
  const text=await p.evaluate(()=>AOPBriefVault.read(localStorage.getItem(AOPBriefVault.storageKey),'fixture-password-2026'));assert(text.includes('2027-05-20'));
+ await nav('dashboard');await p.waitForFunction(()=>document.querySelector('#legalToolContent').textContent.includes('Auto-refresh stopped'));
+
 });
 await nav('dashboard');await click('#homeLegalGrid [data-tab=documentStudio]');await visible('#ds-files input, #ds-files + *, #ds-scanPanel');
 for(const [lang,word] of [['eng','COURT NOTICE'],['mar','न्यायालय']])await check('OCR '+lang,async()=>{
