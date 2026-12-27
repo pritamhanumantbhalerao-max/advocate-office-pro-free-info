@@ -89,21 +89,9 @@ async function add(tab,values={},valid=true){
  cloud.permission="owner";await click("Save case links");assert.equal(db.legalWorkspaceV1.financeLinks.length,0);
  api.openFile(b);assert(!txt().includes("sample"));await click("Evidence Register");assert(txt().includes("Other File"));
  api.setTool("conflicts");const q=h.all().find(x=>x.type==='search');q.value='अजय';q.oninput();assert(txt().includes("Petitioner"));
- let shared,removed;
- cloud.userId="11111111-1111-1111-1111-111111111111";
- const recipient="22222222-2222-2222-2222-222222222222";
- const table={
-  select:()=>({order:async()=>({data:shared?[shared]:[]})}),
-  insert:async row=>{assert.deepEqual(Object.keys(row).sort(),["brief","recipient_id"]);shared={...row,owner_id:cloud.userId,id:"brief",expires_at:new Date()};return {}},
-  delete:()=>({eq:(key,id)=>{assert.equal(id,cloud.userId);return {eq:(k,v)=>({select:async()=>{removed=v;return {data:[{}]}}})}}})
- };
- global.officeSupabase={from:()=>table};
- api.setTool("portal");
- const recipientBox=h.all().find(x=>x.tag==="input"),body=h.all().find(x=>x.tag==="textarea");
- recipientBox.value=cloud.userId;body.value="Public update";
- await click("Review and share");assert(!shared);
- recipientBox.value=recipient;await click("Review and share");assert.equal(shared.brief,"Public update");
- await click("Revoke");assert.equal(removed,"brief");
+ assert.equal(api.hasTool("portal"),false);
+ assert(!txt().includes("Client portal"));
+ api.setTool("portal");assert(!txt().includes("Review and share"));
  cloud.permission='reader';api.openFile(a);assert(txt().includes("owner access required"));
  console.log("PASS: linked records, drafts, privacy, timeline, date guards, conflict search, finance and owner guard",saves,"fixture saves",writes,"financial updates")
 })().catch(e=>{console.error(e);process.exitCode=1});
