@@ -13,13 +13,13 @@ const cnr='MHTE000000000001',data={settings:{name:'नमुना कार्�
 await context.route('**/*',route=>{
  const u=new URL(route.request().url());if(u.origin!==url)return route.abort();
  if(u.pathname==='/cloud-office.js')return route.fulfill({contentType:'application/javascript',body:'window.cloud='+JSON.stringify({data,permission:'owner',userId:'11111111-1111-4111-8111-111111111111',canWrite:true,revision:1})+';window.saveOfficeState=async(d,r)=>{window.testSave=d;return {revision:r+1}};const scriptQA=document.createElement("script");scriptQA.src="/office-core.js";scriptQA.onload=()=>{if(window.aopOfficeReady)document.body.classList.remove("locked")};document.body.append(scriptQA)'});
- if((u.pathname==='/auth.js'&&route.request().frame().url().includes('office.html'))||['/platform.js','/subscription-ui.js','/push-device.js','/native-reminders.js'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:''});
+ if((u.pathname==='/auth.js'&&u.search.includes('username-v1'))||['/platform.js','/subscription-ui.js','/push-device.js','/native-reminders.js'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:''});
  return route.continue()
 });
 await check('auth transitions',async()=>{
  await p.goto(url+'/login.html');await click('#registerMode');await p.waitForSelector('#registerMode[aria-pressed=true]');await click('#loginMode');await p.waitForSelector('#loginMode[aria-pressed=true]');
 });
-await p.goto(url+'/office.html');await visible('#premiumOpenCases');
+await p.goto(url+'/office.html');console.log('loaded',p.url());await visible('#premiumOpenCases');
 async function fit(){const extra=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert(extra<=1,'horizontal overflow '+extra)}
 for(const width of [320,390,768,1366])await check('layout '+width,async()=>{
  await p.setViewportSize({width,height:844});
