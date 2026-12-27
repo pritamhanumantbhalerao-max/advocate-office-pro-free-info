@@ -21,7 +21,7 @@ const configs={
  evidence:{label:"Document",intro:"Metadata and location/reference only. Actual files are not uploaded to the cloud by this register.",fields:[title,ref,f("exhibit","Exhibit number"),f("location","Original / copy location or file reference"),f("date","Received / filing date","date"),status(["Pending","Received","Filed","Returned"]),note],sort:"date",complete:"Filed"},
  planner:{label:"Task",intro:"Private task list; these are saved tasks, not automatic device notifications.",fields:[title,ref,f("date","Date","date",true),f("time","Time","time"),f("priority","Priority","select",true,{options:["Normal","High","Urgent"]}),status(["Pending","In progress","Completed"]),note],sort:"date",complete:"Completed"},
  appointment:{label:"Appointment",intro:"Private appointment register. No calendar invitations or messages are sent automatically.",fields:[f("title","Client / appointment name","text",true),ref,f("date","Meeting date","date",true),f("time","Meeting time","time"),f("location","Location / meeting mode"),status(["Scheduled","Completed","Cancelled"]),note],sort:"date",complete:"Completed"},
- notice:{label:"Notice",intro:"Track notices manually. Saving a record does not send or deliver a legal notice.",fields:[title,ref,f("recipient","Recipient / पक्षकार"),f("date","Dispatch date","date"),f("mode","Method / tracking number"),f("delivery","Delivery / acknowledgment date","date"),f("reply","Reply deadline (verified by you)","date"),status(["Draft","Sent","Delivered","Replied","Closed"]),note],sort:"date",complete:"Closed"},
+ notice:{label:"Notice",intro:"Save a notice, then open Receipts to attach private PDF or image proof. Saving a record does not send or deliver a legal notice.",fields:[title,ref,f("recipient","Recipient / पक्षकार"),f("date","Dispatch date","date"),f("mode","Method / tracking number"),f("delivery","Delivery / acknowledgment date","date"),f("reply","Reply deadline (verified by you)","date"),status(["Draft","Sent","Delivered","Replied","Closed"]),note],sort:"date",complete:"Closed"},
  diary:{label:"Diary entry",intro:"Private notes linked to your case. These entries stay in the signed-in office.",fields:[title,ref,f("date","Entry date","date",true),f("notes","Diary note","textarea",true,{max:6000})],sort:"date",newest:true},
  draft:{label:"Draft",intro:"Create editable drafting outlines. They are not court-ready documents; review governing law, facts, jurisdiction and prescribed formats.",fields:[title,ref,f("kind","Draft type","select",true,{options:["Legal notice","Affidavit","Pursis","Vakalatnama","Application","Civil pleading","Other"]}),f("body","Draft text","textarea",true,{max:14000})],newest:true}
 };
@@ -124,15 +124,108 @@ function editForm(host,key,config,record=null){
  const ok=await update(key,list=>record?list.map(x=>x.id===record.id?next:x):[next,...list]);submit.disabled=false;if(ok){if(key==="draft")draftSessionRecovery.delete(draftRecordKey);form.remove();editor=null;renderView()}else if(clearRecovery)data.legalDraftRecoveryV1=oldRecovery;};
  host.prepend(form);form.scrollIntoView({block:"nearest",behavior:"smooth"});inputs[config.fields[0].key].focus();
 }
+
+/* Private receipts are listed from Storage, not embedded in the office JSON. */
+const RECEIPT_BUCKET="notice-receipts", RECEIPT_MAX=5*1024*1024, RECEIPT_COUNT=10;
+const receiptLocks=new Set();
+function receiptPath(record){
+ const user=window.cloud?.userId;
+ if(!/^[0-9a-f-]{36}$/i.test(user||"")||!/^[a-z0-9_-]{1,100}$/i.test(record.id||""))throw Error("Invalid notice reference. Contact support.");
+ return user+"/"+record.id;
+}
+function receiptBucket(){return window.officeSupabase.storage.from(RECEIPT_BUCKET)}
+async function receiptList(record){
+ const {data,error}=await receiptBucket().list(receiptPath(record),{limit:100,sortBy:{column:"created_at",order:"desc"}});
+ if(error)throw Error(error.message||"Could not load receipts.");
+ return (data||[]).filter(o=>o.id&&typeof o.name==="string"&&/^[A-Za-z0-9_-]+__[A-Za-z0-9_.-]+\.(pdf|jpg|png)$/.test(o.name));
+}
+async function receiptFile(file){
+ if(!file||!file.size||file.size>RECEIPT_MAX)throw Error("Choose a PDF, JPG or PNG up to 5 MB.");
+ const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());
+ let ext="",mime="";
+ if(bytes.length>=5&&[37,80,68,70,45].every((v,i)=>bytes[i]===v)){ext="pdf";mime="application/pdf"}
+ else if(bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255){ext="jpg";mime="image/jpeg"}
+ else if(bytes.length===8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v)){ext="png";mime="image/png"}
+ else throw Error("Invalid file content. Use PDF, JPG or PNG.");
+ const base=(file.name||"receipt").replace(/\.[^.]*$/,"").normalize("NFKD").replace(/[^A-Za-z0-9_.-]/g,"_").replace(/^\.+/,"").slice(0,70)||"receipt";
+ return {mime,name:uid()+"__"+base+"."+ext};
+}
+async function receiptUpload(record,file){
+ const meta=await receiptFile(file);
+ const path=receiptPath(record)+"/"+meta.name;
+ const {error}=await receiptBucket().upload(path,file,{upsert:false,contentType:meta.mime,cacheControl:"0"});
+ if(error)throw Error(error.message||"Upload failed.");
+ return meta.name;
+}
+async function receiptRemove(record,name){
+ const {data,error}=await receiptBucket().remove([receiptPath(record)+"/"+name]);
+ if(error||!data?.length)throw Error(error?.message||"Receipt could not be deleted. Refresh and try again.");
+}
+function receiptLabel(name){return name.slice(name.indexOf("__")+2)}
+function receiptPanel(record){
+ const panel=E("details","legal-record"),summary=E("summary","","📎 Receipts / पावत्या"),body=E("div","legal-muted"),list=E("div","legal-record-list"),state=E("p","legal-muted");
+ state.setAttribute("role","status");panel.append(summary,body);body.append(state,list);
+ const uploader=E("div","legal-actions"),files=E("input"),camera=E("input");files.type=camera.type="file";
+ files.accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";files.multiple=true;files.setAttribute("aria-label","Upload receipts / पावती अपलोड");
+ camera.accept="image/jpeg,image/png";camera.setAttribute("capture","environment");camera.setAttribute("aria-label","Camera receipt / कॅमेरा");
+ files.hidden=camera.hidden=true;
+ const isWritable=()=>ctx.canWrite&&ctx.canSave()&&!busy&&!receiptLocks.has(record.id);
+ function write(action){
+  return async()=>{if(!isWritable()){state.textContent="Read-only, saving unavailable, or another operation is in progress.";return}
+   receiptLocks.add(record.id);state.textContent="Working… / प्रक्रिया सुरू";try{await action();await refresh();}catch(e){state.textContent=e.message||"Receipt operation failed.";try{await refresh(false)}catch{}}finally{receiptLocks.delete(record.id)}
+  };
+ }
+ const add=write(async()=>{const batch=[...files.files,...camera.files];files.value=camera.value="";if(!batch.length)return;
+  const current=await receiptList(record);if(current.length+batch.length>RECEIPT_COUNT)throw Error("Maximum 10 receipts per notice.");
+  for(const file of batch)await receiptFile(file);
+  for(const file of batch)await receiptUpload(record,file);
+ });
+ files.onchange=camera.onchange=add;
+ if(ctx.canWrite){uploader.append(B("Upload receipts / पावती अपलोड",()=>files.click(),"gold"),B("Camera / कॅमेरा",()=>camera.click()),files,camera);body.append(uploader,E("p","legal-muted","PDF, JPG, PNG · 5 MB each · up to 10 per notice. Save the notice first."))}
+ async function refresh(showStatus=true){
+  if(showStatus)state.textContent="Loading private receipts…";
+  const items=await receiptList(record);list.replaceChildren();
+  if(showStatus)state.textContent=items.length+" receipt(s) / पावत्या";
+  for(const item of items){
+   const row=E("div","legal-record"),name=receiptLabel(item.name),links=E("div","legal-actions"),buttons=E("div","legal-actions");row.append(E("strong","",name),E("small","legal-muted",item.created_at?new Date(item.created_at).toLocaleString("en-IN"):""),buttons,links);
+   async function link(download){
+    links.replaceChildren();try{
+     const path=receiptPath(record)+"/"+item.name;
+     const {data,error}=await receiptBucket().createSignedUrl(path,60,download?{download:name}:{});
+     if(error||!data?.signedUrl)throw Error(error?.message||"Could not open receipt.");
+     const a=E("a","btn gold",download?"Download now / डाउनलोड":"Open now / पावती पहा");a.href=data.signedUrl;a.rel="noopener noreferrer";a.referrerPolicy="no-referrer";a.target="_blank";if(/Android/i.test(navigator.userAgent))a.target="_self";
+     links.append(a);setTimeout(()=>a.remove(),60000);
+    }catch(e){state.textContent=e.message||"Could not open receipt."}
+   }
+   buttons.append(B("View / पहा",()=>link(false)),B("Download / डाउनलोड",()=>link(true)));
+   if(ctx.canWrite){
+    const replacement=E("input");replacement.type="file";replacement.accept=files.accept;replacement.hidden=true;
+    replacement.onchange=write(async()=>{const f=replacement.files?.[0];replacement.value="";if(!f)return;
+      if(!await window.AOPDialog.confirm("Replace this receipt? The old file will be deleted only after upload succeeds."))return;
+      await receiptUpload(record,f);await receiptRemove(record,item.name);
+    });
+    buttons.append(B("Replace / बदला",()=>replacement.click()),replacement,B("Delete / हटवा",write(async()=>{if(await window.AOPDialog.confirm("Permanently delete this receipt?"))await receiptRemove(record,item.name)}),"danger"));
+   }
+   list.append(row);
+  }
+ }
+ panel.ontoggle=()=>{if(panel.open&&!receiptLocks.has(record.id))refresh().catch(e=>{state.textContent=e.message||"Could not load receipts."})};
+ return panel;
+}
+async function noticeCanDelete(record){
+ if(receiptLocks.has(record.id)){message("Wait for receipt operation to finish.",true);return false}
+ try{if((await receiptList(record)).length){message("Delete all attached receipts before deleting this notice.",true);return false}return true}catch(e){message("Cannot verify attached receipts. Notice was not deleted.",true);return false}
+}
+
 function recordCard(key,config,record){
  const card=E("article","legal-record"),top=E("div","legal-record-top");top.append(E("strong","",record.title||"Untitled"));
  if(record.status)top.append(L("span","legal-tag",record.status));card.append(top);
  if(key==="limitation"&&record.status==="Pending"){const d=dayDiff(record.date,ctx.today());if(d!==null)card.append(E("div","legal-deadline"+(d<=0?" is-urgent":""),d===0?"Due today":d<0?Math.abs(d)+" calendar day(s) past the recorded deadline":d+" calendar day(s) remaining"))}
  const details=E("div","legal-record-grid");
  for(const spec of config.fields){if(["title","status"].includes(spec.key)||!record[spec.key])continue;const item=E("div");item.append(L("small","",spec.label),E("span","",spec.type==="date"?dateLabel(record[spec.key]):spec.type==="case"?referenceDisplay(record[spec.key]).slice(0,430):String(record[spec.key]).slice(0,spec.type==="textarea"?180:300)+(spec.type==="textarea"&&String(record[spec.key]).length>180?"…":"")));details.append(item)}
- card.append(details);const actions=E("div","legal-actions");
+ card.append(details);if(key==="notice")card.append(receiptPanel(record));const actions=E("div","legal-actions");
  if(key==="draft")actions.append(B("Download draft",()=>download("legal-draft-"+record.id+".txt",record.body||"")));
- if(ctx.canWrite){actions.append(B("Edit",()=>switchEditor($("legalEditorHost"),key,config,record)));if(config.complete&&record.status!==config.complete)actions.append(B(config.complete==="Filed"?"Mark filed":config.complete==="Collected"?"Mark collected":config.complete==="Closed"?"Mark closed":"Mark completed",async()=>{if(await update(key,list=>list.map(x=>x.id===record.id?{...x,status:config.complete,updatedAt:new Date().toISOString()}:x)))renderView()}));actions.append(B("Delete",async()=>{if(await window.AOPDialog.confirm("Delete this "+config.label.toLowerCase()+"?\n"+T("Delete this record?"))&&await update(key,list=>list.filter(x=>x.id!==record.id)))renderView()},"danger"));}
+ if(ctx.canWrite){actions.append(B("Edit",()=>switchEditor($("legalEditorHost"),key,config,record)));if(config.complete&&record.status!==config.complete)actions.append(B(config.complete==="Filed"?"Mark filed":config.complete==="Collected"?"Mark collected":config.complete==="Closed"?"Mark closed":"Mark completed",async()=>{if(await update(key,list=>list.map(x=>x.id===record.id?{...x,status:config.complete,updatedAt:new Date().toISOString()}:x)))renderView()}));actions.append(B("Delete",async()=>{if(await window.AOPDialog.confirm("Delete this "+config.label.toLowerCase()+"?\n"+T("Delete this record?"))&&(key!=="notice"||await noticeCanDelete(record))&&await update(key,list=>list.filter(x=>x.id!==record.id)))renderView()},"danger"));}
  if(actions.children.length)card.append(actions);return card;
 }
 function genericView(host,key){

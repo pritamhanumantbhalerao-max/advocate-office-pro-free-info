@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync(new URL('../legal-tools.js',import.meta.url),'utf8');
+const body=src.slice(src.indexOf('async function receiptFile('),src.indexOf('async function receiptUpload('));
+const validate=new Function('uid','RECEIPT_MAX',body+';return receiptFile;')(()=> 'test-id',5*1024*1024);
+const file=(name,bytes,size=bytes.length)=>({name,size,slice:()=>({arrayBuffer:async()=>Uint8Array.from(bytes).buffer})});
+assert.equal((await validate(file('a.pdf',[37,80,68,70,45,49,46,55]))).mime,'application/pdf');
+assert.equal((await validate(file('b.jpg',[255,216,255,0]))).mime,'image/jpeg');
+assert.equal((await validate(file('c.png',[137,80,78,71,13,10,26,10]))).mime,'image/png');
+await assert.rejects(validate(file('fake.pdf',[60,104,116,109,108])));
+await assert.rejects(validate(file('big.pdf',[37,80,68,70,45],5242881)));
+await assert.rejects(validate(file('empty.pdf',[])));
+console.log('Notice receipt validation passed');
