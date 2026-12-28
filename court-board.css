@@ -84,3 +84,28 @@
 #courtBoard .cbDays button:focus-visible{outline-offset:-4px}
 @media(prefers-reduced-motion:no-preference){#courtBoard .cbDays button[aria-pressed=true]{animation:cbSelect .22s ease-out}@keyframes cbSelect{from{box-shadow:inset 0 -5px #b88129}}}
 @media(max-width:350px){#courtBoard .cbLinks{grid-template-columns:1fr 1fr}#courtBoard .cbLinks .cbGreen{grid-column:1/-1}}
+
+#homeBoard[hidden],#homeBoard small[hidden]{display:none!important}
+#dashboard #homeBoard{background:linear-gradient(112deg,#071933,#11345b);padding:10px 15px 14px;border-radius:16px;box-shadow:0 5px 16px #0a233911;color:#fff;min-width:0}
+#homeBoard .hbHead,#homeBoard .hbDays button{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#dashboard #homeBoard h2{font-size:16px;color:#ffdf94;margin:0;line-height:1.4}
+#homeBoard .hbDays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#dashboard #homeBoard button{font:inherit;font-weight:650;color:#fff;background:none;cursor:pointer;min-height:44px;border:0;padding:4px;font-size:13px;line-height:1.35}
+#dashboard #homeBoard .hbDays button{border:1px solid #bb9c5e;border-radius:10px;padding:9px 16px;background:#ffffff08;min-width:0}
+#homeBoard strong{font-size:23px;color:#ffdf94;font-variant-numeric:tabular-nums}
+#homeBoard small{flex-basis:100%;color:#ffe0a0;text-align:left;font-size:12px}
+#dashboard #homeBoard .hbDays button:is(:hover,:focus-visible){background:#24466b;border-color:#ffe3a6}
+#homeBoard button:focus-visible{outline:2px solid white;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ #homeBoard .hbDays button{transition:transform .18s,background-color .18s}
+ #homeBoard .hbDays button:hover{transform:translateY(-2px)}
+ #homeBoard .hbDays button:active{transform:scale(.98)}
+}
+@media(max-width:600px){
+ #dashboard #homeBoard{padding:4px 10px 10px}
+ #dashboard #homeBoard h2{font-size:15px}
+ #homeBoard .hbDays{gap:7px}
+ #dashboard #homeBoard .hbDays button{flex-direction:column;justify-content:flex-start;gap:2px;padding:6px 3px;font-size:12px}
+ #homeBoard small{flex-basis:auto;text-align:center;font-size:11px}
+ #homeBoard strong{font-size:21px}
+}

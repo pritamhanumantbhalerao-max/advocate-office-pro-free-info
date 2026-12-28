@@ -33,9 +33,43 @@ window.AOPBoard=(()=>{
   day=d;filter='All';venue=query='';render();
   $('courtBoard').querySelector('.cbDays [aria-pressed=true]')?.focus({preventScroll:true});
  }
- function open(){
+ function homeStats(cases,d){
+  const next=following(d);
+  return [rowsFor(cases,d),rowsFor(cases.filter(x=>x.date_next_list===next),next)].map(rows=>({
+   total:rows.length,conflicts:rows.filter(r=>r.clash).length
+  }));
+ }
+ let midnight,watching=false;
+ function home(){
+  const host=$('homeBoard');
+  if(!host||!window.AOPPremium?.openBoard)return;
+  const date=today(),stats=homeStats(db.ecourtCases||[],date);
+  host.hidden=false;
+  $('homeBoardOpen').onclick=()=>open();
+  stats.forEach(({total,conflicts},i)=>{
+   const b=$(i?'homeBoardNext':'homeBoardNow'),number=b.querySelector('strong'),alert=b.querySelector('small');
+   b.onclick=()=>open(i===1);
+   const value=String(total).padStart(2,'0');
+   if(number.textContent!==value){
+    number.textContent=value;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+     number.animate?.([{opacity:.4,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:340});
+   }
+   alert.hidden=!conflicts;
+   alert.textContent=conflicts?'⚠ '+conflicts+' hearings at same time / वेळ जुळते':'';
+  });
+  host.dataset.day=date;
+  clearTimeout(midnight);
+  const reset=()=>{if(host.dataset.day!==today())renderSmartHome();else home()};
+  midnight=setTimeout(reset,Math.max(1000,Date.parse(following(date)+'T00:00:00+05:30')-Date.now()+150));
+  if(!watching){
+   watching=true;
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&host.dataset.day!==today())renderSmartHome()});
+  }
+ }
+ function open(nextDay=false){
   navigateOffice('caseList','',()=>{
-   day=base=today();filter='All';venue=query='';window.AOPPremium.openBoard();
+   base=today();day=nextDay?following(base):base;filter='All';venue=query='';window.AOPPremium.openBoard();
    $('courtBoardTab').scrollIntoView({block:'center'});
   });
  }
@@ -301,5 +335,5 @@ window.AOPBoard=(()=>{
   form.append(el('small','','Updates Wallet and automatic case totals. Manual case figures stay unchanged.'));
   saveForm('Save to Wallet / जतन करा',()=>moneyPatch(db,x,day,kind.value,Number(amount.value),account.value,note.value.trim()));
  }
- return {open,render,count:(cases,d)=>cases.filter(x=>active(x,d)).length};
+ return {open,render,home,count:(cases,d)=>cases.filter(x=>active(x,d)).length};
 })();
