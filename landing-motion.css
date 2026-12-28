@@ -1,0 +1,61 @@
+/* Public landing page only. All content and actions are visible without JS. */
+.hero .wrap>*{min-width:0}
+.hero .button{margin-top:6px;max-width:100%;flex-wrap:wrap}
+.hero .button.secondary{margin-inline-start:0}
+.hero .overview{background:linear-gradient(135deg,#15385de8,#0b2343e6);border-color:#efc87068}
+.hero .overview li::marker{color:#f4ce7d}
+.lp-sky,.lp-tide{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.lp-tide{top:auto;bottom:-2%;height:32%;width:125%;color:#ebbe64;opacity:.34}
+.lp-sky{color:#ffe6a5;opacity:.58}
+.lp-emblem{display:block;width:84px;height:auto;margin:0 0 12px;color:#ffda8a}
+.guide-card .lp-emblem{width:34px;color:#946614;margin-bottom:16px}
+.hero h1 .aop-secondary{letter-spacing:normal;line-height:1.38}
+.hero .button,.hero .translation,.topbar .button,.aop-subscription-card{position:relative;isolation:isolate;overflow:hidden}
+.hero .button:not(.secondary)::after,.topbar .button::after,.aop-subscription-card::after{
+ content:"";position:absolute;pointer-events:none;z-index:-1;inset:0 auto 0 0;width:30%;
+ background:linear-gradient(95deg,transparent,#fff8,transparent);transform:translateX(-140%) skewX(-22deg)
+}
+.section>h2:after{content:"";display:block;width:58px;height:3px;background:linear-gradient(90deg,#ac7626,#f4d68c);border-radius:2px;margin:9px 0 16px;transform-origin:left}
+.guide-card,.two-col .panel,.faq summary,.platform-support,.topbar nav a,.footer a{overflow-wrap:anywhere}
+.faq summary{display:flex;align-items:center;justify-content:space-between;gap:14px;list-style:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";display:grid;place-items:center;font:22px/1 system-ui;color:#835511;background:#fff3d7;border-radius:50%;flex:none;width:28px;height:28px}
+.faq details[open] summary::after{transform:rotate(45deg);background:#102d50;color:#ffdc8c}
+.faq summary:focus-visible{outline:2px solid #b88737;outline-offset:4px}
+.footer nav a,.topbar nav a:not(.button),.guide-card a,.platform-support{text-decoration-thickness:1px;text-underline-offset:4px}
+@media(max-width:790px){.hero .lp-emblem{width:68px}.hero .translation{border-radius:12px}.lp-tide{height:19%}}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes lpRise{from{opacity:.25;transform:translateY(15px)}to{opacity:1;transform:none}}
+ @keyframes lpSweep{0%,69%{transform:translateX(-140%) skewX(-22deg)}94%,100%{transform:translateX(500%) skewX(-22deg)}}
+ @keyframes lpWave{to{transform:translate3d(-17%,5%,0) scaleY(.83)}}
+ @keyframes lpFloat{to{transform:translate3d(1%,-14px,0);opacity:.26}}
+ @keyframes lpTrace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+ @keyframes lpRule{from{transform:scaleX(.08)}}
+ .lp-tide{animation:lpWave 8s ease-in-out infinite alternate}
+ .lp-sky{animation:lpFloat 5s ease-in-out infinite alternate}
+ .topbar .brand,.topbar nav,.hero .overview li,.platform-notice,.faq details[open] p,.lp-seen{animation:lpRise .48s cubic-bezier(.19,.72,.28,1) backwards}
+ .topbar nav{animation-delay:.09s}
+ .hero .overview li{animation-delay:calc(.15s + var(--seq,0)*.085s)}
+ .hero .lp-emblem path,.lp-seen .lp-emblem path{stroke-dasharray:1;animation:lpTrace 1.2s ease-out backwards}
+ .lp-seen{animation-delay:calc(var(--seq,0)*.08s)}
+ .section>h2.lp-seen:after{animation:lpRule .65s ease-out}
+ .hero .button:not(.secondary)::after,.topbar .button::after,.aop-subscription-card.lp-seen::after{animation:lpSweep 6.8s ease-in-out infinite}
+ .topbar .button::after{animation-delay:2.5s}
+ .aop-subscription-card.lp-seen::after{animation-iteration-count:1;animation-delay:-4.5s}
+ .lp-paused :is(.hero,.hero .button,.topbar .button)::after,.lp-paused .hero::before,.lp-paused .lp-tide,.lp-paused .lp-sky{animation-play-state:paused}
+ .faq summary:after,.guide-card .lp-emblem,.topbar .brand img,.two-col .panel,.aop-language-picker,.overview li,.footer a,.guide-card a,.platform-support,.topbar nav a:not(.button){transition:transform .23s,color .23s,box-shadow .23s,border-color .23s,background-color .23s}
+ .guide-card:focus-within,.two-col .panel:hover{border-color:#be944c;box-shadow:0 12px 26px #10284916}
+ .button:active{scale:.97}
+ @media(hover:hover){
+  .guide-card:hover .lp-emblem,.brand:hover img{transform:translateY(-2px) rotate(-5deg) scale(1.06)}
+  .two-col .panel:hover,.footer a:hover{transform:translateY(-3px)}
+  .hero .overview li:hover,.guide-card a:hover{transform:translateX(4px)}
+  .topbar nav a:not(.button):hover,.hero .overview li:hover{color:#ffe1a4}
+  .platform-support:hover,.faq summary:hover,.footer a:hover{color:#825719}
+  .button:hover,.aop-language-picker:focus-within{box-shadow:0 0 0 3px #edc37938,0 6px 22px #08182b20}
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ body :is(.hero,.overview,.hero .wrap>div,.button,.guide-card,.platform-support,.topbar,.panel),body .hero::before{animation:none!important;transition:none!important;transform:none!important;translate:none!important}
+}
