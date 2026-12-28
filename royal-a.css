@@ -1,58 +1,58 @@
-/* Jade B. Retain the shared screen stylesheet URL for existing WebViews. Screen styles only. Leave invoice print sheets, lock states and hidden controls alone. */
-:root{--ra-ink:#103f37;--ra-mint:#bcf0ce;--ra-line:#d9e6df;--ra-paper:#fffef9;--ra-shadow:0 4px 16px #1344380b;
- --ra-facade:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20xmlns%3Axlink%3D%22http%3A%2F%2Fwww.w3.org%2F1999%2Fxlink%22%20viewBox%3D%220%200%20560%20260%22%3E%0A%3Cdefs%3E%0A%3Cpattern%20id%3D%22lines%22%20width%3D%224%22%20height%3D%224%22%20patternUnits%3D%22userSpaceOnUse%22%3E%3Cpath%20d%3D%22M0%200V4%22%20stroke%3D%22%23153d38%22%20stroke-opacity%3D%22.37%22%2F%3E%3C%2Fpattern%3E%0A%3Cg%20id%3D%22pillar%22%20stroke%3D%22%23195047%22%20stroke-width%3D%221.2%22%3E%3Cpath%20fill%3D%22%23f9ecd0%22%20d%3D%22M0%200h23v5h-3v5h-2v74h3v6h3v6H0v-6h3v-6h2V10H3V5H0Z%22%2F%3E%3Cpath%20d%3D%22M3%205h17M5%2010h13M5%2084h13M3%2090h18M8%2013v68m4%200V13m3%200v68%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%0A%3Cg%20id%3D%22wing%22%20stroke%3D%22%23285d51%22%3E%3Cpath%20fill%3D%22%23a4bc9d%22%20d%3D%22M0%200h152v100H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23lines)%22%20d%3D%22M0%200h152v100H0z%22%2F%3E%3Cpath%20fill%3D%22%23f1dfb9%22%20d%3D%22M-4%200h160v6H-4zM0%2047h152v6H0zM-4%2091h160v9H-4z%22%2F%3E%3Cg%20id%3D%22win%22%20fill%3D%22%2324584d%22%3E%3Cpath%20d%3D%22M9%2042V24a8%208%200%200116%200v18zM9%2088V70a8%208%200%200116%200v18z%22%2F%3E%3C%2Fg%3E%3Cuse%20xlink%3Ahref%3D%22%23win%22%20x%3D%2229%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23win%22%20x%3D%2258%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23win%22%20x%3D%2287%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23win%22%20x%3D%22116%22%2F%3E%3C%2Fg%3E%0A%3Cg%20id%3D%22tree%22%20fill%3D%22%23548b74%22%3E%3Ccircle%20r%3D%2236%22%2F%3E%3Ccircle%20cx%3D%22-24%22%20cy%3D%2219%22%20r%3D%2229%22%2F%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2217%22%20r%3D%2230%22%2F%3E%3Cpath%20d%3D%22M0%2070V-15m0%2045L-20%209M0%2016L18-1%22%20stroke%3D%22%2317483f%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%0A%3C%2Fdefs%3E%0A%3Ccircle%20cx%3D%22412%22%20cy%3D%2298%22%20r%3D%2275%22%20fill%3D%22%23f4b378%22%2F%3E%0A%3Cpath%20fill%3D%22%239fc4ae%22%20d%3D%22M0%20202Q80%20146%20115%20153T242%20137T390%20155T560%20121V260H0Z%22%2F%3E%0A%3Cpath%20fill%3D%22%2379a992%22%20d%3D%22M0%20235Q98%20185%20168%20192T360%20168T560%20160V260H0Z%22%2F%3E%0A%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fef7dc%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M34%20105h146M74%2099q27-17%2047%200h18M400%2081h138m-99-6q20-16%2044%200h13%22%2F%3E%3C%2Fg%3E%0A%3Cg%20stroke%3D%22%23184e44%22%20fill%3D%22%23efe3bd%22%3E%3Cpath%20d%3D%22M253%20120V76h118v44z%22%2F%3E%3Cpath%20fill%3D%22%23487c67%22%20d%3D%22M252%2079q-1-48%2060-60%2059%2012%2060%2060z%22%2F%3E%3Cpath%20fill%3D%22url(%23lines)%22%20d%3D%22M252%2079q-1-48%2060-60%2059%2012%2060%2060z%22%2F%3E%3Cpath%20fill%3D%22none%22%20d%3D%22M268%2078q0-44%2044-59-25%2019-24%2059m24%200V19q28%2018%2025%2059m18%200q0-43-43-59%22%2F%3E%3Cpath%20d%3D%22M312%204v15m-8-2h16v6h-16zM245%2077h134v7H245z%22%2F%3E%3Cpath%20d%3D%22M263%2091h98v22h-98z%22%20fill%3D%22url(%23lines)%22%2F%3E%3C%2Fg%3E%0A%3Cuse%20xlink%3Ahref%3D%22%23wing%22%20x%3D%2261%22%20y%3D%22145%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23wing%22%20x%3D%22401%22%20y%3D%22145%22%2F%3E%0A%3Cpath%20fill%3D%22%231a4a41%22%20d%3D%22M200%20134h224v110H200z%22%2F%3E%0A%3Cg%20fill%3D%22%23f3e7c7%22%20stroke%3D%22%23184e44%22%20stroke-width%3D%221.6%22%3E%3Cpath%20d%3D%22M180%20132l132-52%20132%2052v6H180Z%22%2F%3E%3Cpath%20fill%3D%22%2389aa8b%22%20d%3D%22M206%20128l106-41%20106%2041Z%22%2F%3E%3Cpath%20d%3D%22M189%20138h246v8H189zM189%20239h246v7H189zM176%20246h272v6H176zM162%20252h300v8H162z%22%2F%3E%3Ccircle%20cx%3D%22312%22%20cy%3D%22111%22%20r%3D%2213%22%2F%3E%3C%2Fg%3E%0A%3Cpath%20d%3D%22M312%20102v17m-8-12h16m-12%2012h8m-13-5%203-7%203%207zm12%200%203-7%203%207z%22%20stroke%3D%22%2319483e%22%20fill%3D%22none%22%2F%3E%0A%3Cuse%20xlink%3Ahref%3D%22%23pillar%22%20x%3D%22200%22%20y%3D%22145%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23pillar%22%20x%3D%22240%22%20y%3D%22145%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23pillar%22%20x%3D%22280%22%20y%3D%22145%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23pillar%22%20x%3D%22320%22%20y%3D%22145%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23pillar%22%20x%3D%22360%22%20y%3D%22145%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23pillar%22%20x%3D%22400%22%20y%3D%22145%22%2F%3E%0A%3Cuse%20xlink%3Ahref%3D%22%23tree%22%20x%3D%2284%22%20y%3D%22199%22%2F%3E%3Cuse%20xlink%3Ahref%3D%22%23tree%22%20x%3D%22512%22%20y%3D%22191%22%2F%3E%0A%3Cpath%20fill%3D%22%23194e43%22%20d%3D%22M0%20260q31-50%2072-26%2021-29%2046%201%2028-12%2048%2025m277%200q28-36%2056-24%2035-44%2061-35v59z%22%2F%3E%0A%3C%2Fsvg%3E")}
-body[data-aop-lang-scope=office],body.auth-page,body[data-aop-lang-scope=admin]{font-family:system-ui,"Noto Sans Devanagari","Nirmala UI",sans-serif;background-color:#f7f8f2}
+/* Royal A. Screen styles only. Leave invoice print sheets, lock states and hidden controls alone. */
+:root{--ra-navy:#081c3b;--ra-gold:#f5ce78;--ra-line:#e5dccb;--ra-paper:#fffdf8;--ra-shadow:0 4px 16px #1427440b;
+ --ra-facade:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='245' height='140' viewBox='0 0 245 140'%3E%3Cg fill='none' stroke='%23efc56f' stroke-linejoin='round'%3E%3Cpath d='M5 51L131 5l110 34v7L131 13 5 59ZM15 62l116-43 100 30M15 65l116-36 100 25M15 69l116-32 100 23M8 126l123-21 108 16M6 131l125-20 111 15M3 137l128-20 113 14'/%3E%3Cpath id='c' d='M0 0h14v4h-2v50h2v4H0v-4h2V4H0ZM5 5v47m4 0V5' transform='translate(27 67) scale(1 .94)'/%3E%3Cpath d='M55 60h14v4h-2v48h2v4H55v-4h2V64h-2ZM60 65v46m4 0V65M88 51h16v4h-2v51h2v5H88v-5h2V55h-2ZM94 56v49m4 0V56M122 42h18v5h-2v54h2v4h-18v-4h2V47h-2ZM129 48v52m4 0V48M158 48h16v4h-2v54h2v4h-16v-4h2V52h-2ZM164 53v52m4 0V53M188 54h14v4h-2v52h2v4h-14v-4h2V58h-2ZM193 59v50m4 0V59M213 59h12v4h-2v51h2v4h-12v-4h2V63h-2Z'/%3E%3C/g%3E%3C/svg%3E")}
+body[data-aop-lang-scope=office],body.auth-page,body[data-aop-lang-scope=admin]{font-family:system-ui,"Noto Sans Devanagari","Nirmala UI",sans-serif;background-color:#f5f6fa}
 body :is(button,input,select,textarea){font-family:inherit}
-body :is(button,a,input,select,summary,textarea):focus-visible{outline:3px solid #12816e;outline-offset:3px}
+body :is(button,a,input,select,summary,textarea):focus-visible{outline:3px solid #b47b12;outline-offset:3px}
 body .aop-secondary[lang=mr]{line-height:1.48}
-body.locked #officeLoading,header.aop-office-header,body.auth-page .login-brand.auth-brand,body[data-aop-lang-scope=admin]>header{background:linear-gradient(110deg,#0d372f,#17584b);color:white;border-color:#85c8af}
-.royal-pro,#dashboard .home-date{color:var(--ra-mint)}
-body.locked #officeLoading #loadingNotice:before{content:"";display:block;width:110px;height:3px;margin:0 auto 16px;background:linear-gradient(90deg,#ffffff26,#abedc1,#ffffff26);border-radius:6px}
+body.locked #officeLoading,header.aop-office-header,body.auth-page .login-brand.auth-brand,body[data-aop-lang-scope=admin]>header{background:linear-gradient(110deg,#061732,#102e54);color:white;border-color:#d7ac54}
+.royal-pro,#dashboard .home-date{color:var(--ra-gold)}
+body.locked #officeLoading #loadingNotice:before{content:"";display:block;width:110px;height:3px;margin:0 auto 16px;background:linear-gradient(90deg,#ffffff26,#ffdb86,#ffffff26);border-radius:6px}
 #dashboard #dashboardV4 .aop-practice-card,#wallet .wallet-hero,#caseList .calendar-hero,body[data-aop-lang-scope=admin] .enterprise-hero{
- background:linear-gradient(106deg,#0f4036 10%,#196454);color:#fff;border:1px solid #286454;border-radius:18px;box-shadow:0 5px 17px #103f3719;position:relative;isolation:isolate}
+ background:linear-gradient(106deg,#071932 10%,#102f58);color:#fff;border:1px solid #213e61;border-radius:18px;box-shadow:0 5px 17px #081c3b19;position:relative;isolation:isolate}
 #dashboard #dashboardV4 .aop-practice-card:after,#wallet .wallet-hero:after,body[data-aop-lang-scope=admin] .enterprise-hero:after{
  content:"";position:absolute;inset:0 0 0 auto;background:var(--ra-facade) right bottom/contain no-repeat;width:min(39%,265px);height:100%;pointer-events:none;opacity:.36;z-index:-1;transform:none;animation:none;border:0;border-radius:0}
 #dashboard #dashOfficeName{color:white;line-height:1.35}
-#dashboard #dashOfficeName:after{content:"";display:block;margin-top:8px;width:44px;height:3px;background:var(--ra-mint);border-radius:4px}
-#dashboard .aop-profile-avatar{border:1px solid #87cdb2;background:#ffffff0d;color:#e1ffeb}
-#dashboard #dashboardV4 .smart-overview{background:var(--ra-ink);padding:12px 15px 15px;border-radius:16px;box-shadow:var(--ra-shadow)}
+#dashboard #dashOfficeName:after{content:"";display:block;margin-top:8px;width:44px;height:3px;background:var(--ra-gold);border-radius:4px}
+#dashboard .aop-profile-avatar{border:1px solid #eac36f;background:#ffffff0d;color:#ffe4a6}
+#dashboard #dashboardV4 .smart-overview{background:var(--ra-navy);padding:12px 15px 15px;border-radius:16px;box-shadow:var(--ra-shadow)}
 #dashboard .smart-overview .smart-heading h2{color:white;font-size:16px}
-#dashboard .smart-overview .smart-heading h2 .aop-secondary{display:inline;color:#d0e6de;margin-inline-start:5px}
-#dashboard #dashboardV4 .smart-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid #54917e;border-radius:12px}
+#dashboard .smart-overview .smart-heading h2 .aop-secondary{display:inline;color:#d7e2f1;margin-inline-start:5px}
+#dashboard #dashboardV4 .smart-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid #cba455;border-radius:12px}
 #dashboard #dashboardV4 .smart-metrics .smart-metric{display:grid;place-items:start center;text-align:center;background:transparent;border:0;border-radius:10px;box-shadow:none;padding:10px 4px;min-height:0;color:white;position:relative}
-#dashboard .smart-metrics .smart-metric+.smart-metric:before{content:"";position:absolute;inset:18% auto 18% 0;width:1px;background:#b2eacd4d}
+#dashboard .smart-metrics .smart-metric+.smart-metric:before{content:"";position:absolute;inset:18% auto 18% 0;width:1px;background:#f6cf774d}
 #dashboard #dashboardV4 .smart-metrics .smart-metric:is(:hover,:focus-visible){background:#ffffff14}
 #dashboard .smart-metrics .smart-icon{display:none}
-#dashboard .smart-metrics .smart-metric-copy strong{color:var(--ra-mint);font-size:clamp(24px,3vw,32px);line-height:1.15}
+#dashboard .smart-metrics .smart-metric-copy strong{color:var(--ra-gold);font-size:clamp(24px,3vw,32px);line-height:1.15}
 #dashboard .smart-metrics .smart-metric-copy>span{color:white;line-height:1.4}
-#dashboard .smart-metrics .smart-metric-copy .aop-secondary{color:#c9e8de}
-#dashboard #smartFeeBtn{width:100%;margin-bottom:12px;background:#edf6ec;border-color:#cde3d6}
+#dashboard .smart-metrics .smart-metric-copy .aop-secondary{color:#d2def0}
+#dashboard #smartFeeBtn{width:100%;margin-bottom:12px;background:#fffbef;border-color:#ecdbb7}
 #dashboard .home-legal-tools{scroll-margin-top:96px}
 #dashboard #dashboardV4 .home-legal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
-#dashboard #dashboardV4 .home-legal-card{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;justify-items:start;text-align:start;gap:1px 10px;aspect-ratio:auto;min-height:86px;padding:13px;background:linear-gradient(115deg,#fff,#fffefa);color:var(--ra-ink);border:1px solid var(--ra-line);border-radius:13px;box-shadow:var(--ra-shadow)}
-#dashboard #dashboardV4 .home-legal-card .home-legal-icon{grid-row:1/3;align-self:center;background:transparent;color:#146656;border:0;box-shadow:none;width:30px;height:32px;display:grid;place-items:center}
+#dashboard #dashboardV4 .home-legal-card{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;justify-items:start;text-align:start;gap:1px 10px;aspect-ratio:auto;min-height:86px;padding:13px;background:linear-gradient(115deg,#fff,#fffcf5);color:var(--ra-navy);border:1px solid var(--ra-line);border-radius:13px;box-shadow:var(--ra-shadow)}
+#dashboard #dashboardV4 .home-legal-card .home-legal-icon{grid-row:1/3;align-self:center;background:transparent;color:#996818;border:0;box-shadow:none;width:30px;height:32px;display:grid;place-items:center}
 #dashboard .home-legal-card .home-legal-icon svg{width:26px;height:26px}
-#dashboard #dashboardV4 .home-legal-card strong{font-size:14px;line-height:1.35;overflow-wrap:anywhere;color:var(--ra-ink)}
-#dashboard #dashboardV4 .home-legal-card small{color:#49675f;line-height:1.5;font-size:12px}
-#dashboard #dashboardV4 .home-legal-card:is(:hover,:focus-visible){border-color:#54a18a;background:#eaf6ef}
-#dashboard .home-legal-tools .smart-heading:after{content:"";height:1px;background:linear-gradient(90deg,#6aa892,#e3ebe4);flex:1}
+#dashboard #dashboardV4 .home-legal-card strong{font-size:14px;line-height:1.35;overflow-wrap:anywhere;color:var(--ra-navy)}
+#dashboard #dashboardV4 .home-legal-card small{color:#51596b;line-height:1.5;font-size:12px}
+#dashboard #dashboardV4 .home-legal-card:is(:hover,:focus-visible){border-color:#b68730;background:#fff8e6}
+#dashboard .home-legal-tools .smart-heading:after{content:"";height:1px;background:linear-gradient(90deg,#c89c4f,#e6d8bb);flex:1}
 #dashboard .home-hearing.is-today,#caseList .case-card,.agenda-case{border-radius:14px;box-shadow:var(--ra-shadow)}
-#dashboard .home-hearing.is-today{background:var(--ra-paper);border:1px solid var(--ra-line);border-left:4px solid #23856c}
-#dashboard .smart-actions .smart-primary,#dashboard .smart-actions .smart-action:hover,#caseList .case-calendar-tabs [aria-selected=true],#wallet .wallet-tabs [aria-pressed=true]{background:var(--ra-ink);color:white;border-color:#498d75}
-#dashboard .smart-actions :is(.smart-primary,.smart-action:hover) .aop-secondary{color:#d0f4df}
-#caseList .case-card-top,#clients .panel h2,#invoices .panel h2,#newInvoice .panel h2{color:var(--ra-ink)}
-:is(#caseList,#clients,#invoices,#newInvoice,#settings,#wallet,#legalWorkspace) .panel,body[data-aop-lang-scope=admin] :is(.tile,.insight-card){border-radius:16px;border-color:#dae7df;box-shadow:var(--ra-shadow)}
-:is(#invoices,#clients,#newInvoice,#wallet,#caseList) thead th{background:var(--ra-ink);color:white}
-:is(#invoices,#clients,#newInvoice,#wallet,#caseList) thead th .aop-secondary{color:#ceefdc}
-:is(#caseList,#newInvoice,#clients,#invoices,#settings,#legalWorkspace,#wallet) .btn.gold,body.auth-page #submitButton,body[data-aop-lang-scope=admin] .gold{background:linear-gradient(110deg,#b5efca,#89dcba);color:#113b34;border-color:#77c6a3;box-shadow:0 2px 6px #62440c12}
+#dashboard .home-hearing.is-today{background:var(--ra-paper);border:1px solid var(--ra-line);border-left:4px solid #be8822}
+#dashboard .smart-actions .smart-primary,#dashboard .smart-actions .smart-action:hover,#caseList .case-calendar-tabs [aria-selected=true],#wallet .wallet-tabs [aria-pressed=true]{background:var(--ra-navy);color:white;border-color:#bf9647}
+#dashboard .smart-actions :is(.smart-primary,.smart-action:hover) .aop-secondary{color:#ffe0a1}
+#caseList .case-card-top,#clients .panel h2,#invoices .panel h2,#newInvoice .panel h2{color:var(--ra-navy)}
+:is(#caseList,#clients,#invoices,#newInvoice,#settings,#wallet,#legalWorkspace) .panel,body[data-aop-lang-scope=admin] :is(.tile,.insight-card){border-radius:16px;border-color:#dee3eb;box-shadow:var(--ra-shadow)}
+:is(#invoices,#clients,#newInvoice,#wallet,#caseList) thead th{background:var(--ra-navy);color:white}
+:is(#invoices,#clients,#newInvoice,#wallet,#caseList) thead th .aop-secondary{color:#ffde95}
+:is(#caseList,#newInvoice,#clients,#invoices,#settings,#legalWorkspace,#wallet) .btn.gold,body.auth-page #submitButton,body[data-aop-lang-scope=admin] .gold{background:linear-gradient(110deg,#fadd9b,#ebbd5d);color:#0a1d38;border-color:#c89c45;box-shadow:0 2px 6px #62440c12}
 body.auth-page .login-card{border-radius:22px;box-shadow:0 14px 45px #071e3c17}
-body.auth-page .auth-tabs button[aria-pressed=true]{background:#125346;color:white;box-shadow:0 2px 7px #0a24491c}
+body.auth-page .auth-tabs button[aria-pressed=true]{background:#081e3f;color:white;box-shadow:0 2px 7px #0a24491c}
 body.auth-page :is(#submitButton,.auth-tabs button[aria-pressed=true]) .aop-secondary{color:inherit}
-body[data-aop-lang-scope=admin] .sidebar button.selected{background:#175b4e;color:#e0ffed;border-inline-start:3px solid #79d7ae}
+body[data-aop-lang-scope=admin] .sidebar button.selected{background:#0c2446;color:#ffdb89;border-inline-start:3px solid #d4a746}
 body[data-aop-lang-scope=admin] .enterprise-hero{overflow:hidden}
 @media(min-width:1024px){
- body[data-aop-lang-scope=office] .tabs>.tab.active{background:#175b4e;color:#e0ffed;border-inline-start:3px solid #79d7ae}
- body[data-aop-lang-scope=office] .tabs>.tab.active .aop-secondary{color:#cceade}
+ body[data-aop-lang-scope=office] .tabs>.tab.active{background:#0c2446;color:#ffdb89;border-inline-start:3px solid #d4a746}
+ body[data-aop-lang-scope=office] .tabs>.tab.active .aop-secondary{color:#f3e2bb}
  #dashboard #dashboardV4 .aop-practice-card{padding:22px 24px}
 }
 @media(max-width:760px){
@@ -67,14 +67,14 @@ body[data-aop-lang-scope=admin] .enterprise-hero{overflow:hidden}
  #dashboard .smart-metrics .smart-metric-copy>span{font-size:12px}
  #dashboard #dashboardV4 .aop-practice-card:after{opacity:.22}
  #dashboard .home-legal-tools{scroll-margin-top:16px}
- body .mobile-nav{background:#fff;border-top:1px solid #cfe3d8;box-shadow:0 -3px 18px #0e244515}
- body .mobile-nav button,body .mobile-nav #mobileMore{position:relative;color:#36584d;min-width:0;line-height:1.28;padding:4px 1px;background:white}
+ body .mobile-nav{background:#fff;border-top:1px solid #e1d6c2;box-shadow:0 -3px 18px #0e244515}
+ body .mobile-nav button,body .mobile-nav #mobileMore{position:relative;color:#42516a;min-width:0;line-height:1.28;padding:4px 1px;background:white}
  body .mobile-nav button .aop-secondary{display:none}
- body .mobile-nav button:is(.active,[aria-expanded=true]),body .mobile-nav #mobileMore:is(.active,[aria-expanded=true]){color:#103f37;background:#eaf6ee}
- body .mobile-nav button:is(.active,[aria-expanded=true]):after{content:"";position:absolute;inset:auto 20% 0;height:3px;border-radius:3px;background:#198365}
+ body .mobile-nav button:is(.active,[aria-expanded=true]),body .mobile-nav #mobileMore:is(.active,[aria-expanded=true]){color:#081c3b;background:#fffbf0}
+ body .mobile-nav button:is(.active,[aria-expanded=true]):after{content:"";position:absolute;inset:auto 20% 0;height:3px;border-radius:3px;background:#c18c26}
  body #mobileMenu:not([hidden]){max-height:60vh;overflow:auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
- body #mobileMenu button{color:var(--ra-ink);background:#f3faf4;overflow-wrap:anywhere;min-width:0}
- body #mobileMenu #v6MobileCreate{background:#abe9ca;color:#103f34}
+ body #mobileMenu button{color:var(--ra-navy);background:#fffbf2;overflow-wrap:anywhere;min-width:0}
+ body #mobileMenu #v6MobileCreate{background:#f6d382;color:#0b2443}
 }
 @media(max-width:350px){#dashboard #dashboardV4 .home-legal-card{grid-template-columns:1fr;justify-items:center;text-align:center}#dashboard #dashboardV4 .home-legal-card .home-legal-icon{grid-row:auto}}
 @media(prefers-reduced-motion:no-preference){
@@ -86,64 +86,9 @@ body[data-aop-lang-scope=admin] .enterprise-hero{overflow:hidden}
 }
 
 @media(max-width:760px){
- body nav.mobile-nav>.tab.mobile-link.active,body nav.mobile-nav #mobileMore[aria-expanded=true]{background:#e6f6ed;color:#105848;box-shadow:none}
+ body nav.mobile-nav>.tab.mobile-link.active,body nav.mobile-nav #mobileMore[aria-expanded=true]{background:#fff9eb;color:#0a1d3b;box-shadow:none}
  body nav.mobile-nav>.tab.mobile-link{white-space:normal}
 }
-
-/* Practice home · Jade */
-body:is(.auth-page,[data-aop-lang-scope=office],[data-aop-lang-scope=admin]){background:linear-gradient(135deg,#f4f8f3,#fbfaf3);color:#183831}
-body.auth-page .login-card{background:#fffefa;border:1px solid #d7e6dc}
-body.auth-page #submitButton{background:#125348;color:#fff;border-color:#125348}
-body.auth-page .auth-brand h1,body.auth-page .auth-brand .aop-secondary,header.aop-office-header .royal-pro{color:#c6f4db}
-#dashboard #dashboardV4 .aop-practice-card{background:linear-gradient(105deg,#e4f1df,#c1e1d8);color:#113e35;border:1px solid #c8e2d4;border-radius:22px;box-shadow:var(--ra-shadow)}
-#dashboard #dashboardV4 .aop-practice-card:after{width:46%;opacity:.17;transform-origin:right bottom}
-#dashboard #dashboardV4 .aop-practice-card #dashOfficeName{color:#113e35!important;font-family:Georgia,"Nirmala UI",serif;letter-spacing:-.02em;overflow-wrap:anywhere}
-#dashboard #dashOfficeName:after{background:#27826c}
-#dashboard #dashboardV4 .home-date,#dashboard #dashboardV4 .smart-profile summary,#dashboard #dashboardV4 .smart-profile summary .aop-secondary{color:#20574c}
-#dashboard #dashboardV4 .smart-profile{border-color:#72988b55}
-#dashboard #dashboardV4 .aop-profile-avatar,#dashboard #dashboardV4 #dashEditProfile{background:#124d43;color:white;border-color:#124d43}
-#dashboard #dashboardV4 #dashEditProfile .aop-secondary{color:#daefe5}
-#dashboard #dashboardV4 #dashProfileDetails:not([hidden]){background:#104638;padding:12px;border-radius:12px;color:white}
-#dashboard #dashboardV4 .home-legal-card .home-legal-icon{background:#e3f4ea;border-radius:10px;width:36px;height:36px}
-#dashboard #dashboardV4 .home-legal-card:nth-child(3n+2) .home-legal-icon{background:#fcf0de;color:#965128}
-#dashboard #dashboardV4 .home-legal-card:nth-child(3n) .home-legal-icon{background:#e6effa;color:#365d88}
-#dashboard #dashboardV4 .home-legal-card .home-legal-icon svg{width:22px;height:22px}
-#dashboard #dashboardV4 .smart-actions .smart-action:not(:hover):not(.smart-primary){background:#fffefa;border:1px solid #cfdfd6;color:#114a40}
-#dashboard #dashboardV4 .smart-actions .smart-action:not(:hover):not(.smart-primary) .aop-secondary{color:#46625b}
-#dashboard #dashboardV4 .smart-metric-copy{min-width:0;overflow-wrap:anywhere}
-#caseList .case-calendar-tabs [aria-selected=true],#wallet .wallet-tabs [aria-pressed=true]{background:#105346;color:#fff}
-@media(min-width:1024px){
- body[data-aop-lang-scope=office]:not(.print-invoice):not(.v6-immersive)>main>.tabs{background:#0c3d35;border-color:#1b5246}
- body[data-aop-lang-scope=office]:not(.print-invoice):not(.v6-immersive)>main>.tabs>.tab:is(.active,:hover){background:#205c50;color:#fff;border-color:#427569;box-shadow:inset 3px 0 #a5eac3}
- body[data-aop-lang-scope=office]:not(.print-invoice):not(.v6-immersive)>main>.tabs>.tab :is(.v7-nav-icon,.aop-secondary){color:#c2e4d6}
- body[data-aop-lang-scope=office]:not(.print-invoice):not(.v6-immersive)>main>.tabs>#v6DesktopCreate{background:#c5efcf;color:#123e34;border-color:#a2d9bb}
-}
-@media(min-width:761px){
- #dashboard #dashboardV4 .aop-practice-card{padding-right:34%;min-height:152px}
- #dashboard #dashboardV4 .aop-practice-card:after{opacity:1;width:33%}
-}
-@media(max-width:760px){
- #dashboard #dashboardV4 .home-legal-card .home-legal-icon{width:28px;height:30px}
- #dashboard #dashboardV4 .home-legal-card .home-legal-icon svg{width:19px;height:19px}
- body nav.mobile-nav>.tab.mobile-link{min-height:44px}
-}
-@media(prefers-reduced-motion:no-preference){
- @keyframes jade-slide{from{translate:18px 0;opacity:.58}to{translate:0;opacity:1}}
- @keyframes jade-reveal{from{opacity:.5;translate:0 7px}to{opacity:1;translate:0 0}}
- #legalWorkspace:not(.hidden) #legalToolContent:not([hidden]),body #mobileMenu:not([hidden]){animation:jade-slide .28s ease-out}
- #dashboard .smart-metric,#dashboard .smart-profile[open] dl,#caseList .agenda-case{animation:jade-reveal .32s ease-out backwards}
- #dashboard .smart-metric:nth-child(2){animation-delay:65ms}
- #dashboard .smart-metric:nth-child(3){animation-delay:130ms}
- #dashboard #dashboardV4 .home-legal-card,body nav.mobile-nav button,body .smart-action{transition:translate .2s,background-color .2s,box-shadow .2s}
- #dashboard #dashboardV4 .aop-practice-card:after{transition:scale .6s}
- @media(hover:hover){
- #dashboard #dashboardV4 .home-legal-card:hover{translate:0 -3px;box-shadow:0 7px 16px #163d3214}
- #dashboard #dashboardV4 .aop-practice-card:hover:after{scale:.97}
- }
-}
-
-#dashboard #dashboardV4 .smart-action>span[aria-hidden=true]{color:inherit}
-header.aop-office-header #aopSecondaryLanguage{background:#154d43;color:white}
 @media(max-width:360px){#dashboard #dashboardV4 .aop-profile-avatar{width:32px;height:32px;min-width:32px;font-size:12px}}
 
 @media screen and (max-width:760px){
@@ -154,3 +99,23 @@ header.aop-office-header #aopSecondaryLanguage{background:#154d43;color:white}
  body[data-aop-lang-scope=office]:not(.v6-immersive):not(.print-invoice){padding-bottom:calc(var(--office-nav-height,calc(60px + var(--office-safe-bottom))) + 6px)}
  body[data-aop-lang-scope=office] #mobileMenu:not([hidden]){bottom:calc(var(--office-nav-height,calc(60px + var(--office-safe-bottom))) + 4px)!important}
 }
+
+/* Keep the reference palette on touch, pointer and keyboard interactions. */
+header.aop-office-header #aopSecondaryLanguage{background:#142e4d;color:white}
+body.auth-page .aop-auth-language .aop-language-picker label,body .privacy .aop-language-picker label{color:white!important}
+#dashboard #dashboardV4 .smart-actions .smart-action:not(.smart-primary):not(:hover):not(:focus-visible){background:var(--ra-paper);color:var(--ra-navy);border:1px solid #ccaa62}
+#dashboard #dashboardV4 .smart-actions .smart-action:is(.smart-primary,:hover,:focus-visible){background:var(--ra-navy);color:white;border-color:#c9a354}
+#dashboard #dashboardV4 .smart-actions .smart-action:is(.smart-primary,:hover,:focus-visible) .aop-secondary{color:#ffe5aa}
+#dashboard #dashboardV4 .home-legal-card .home-legal-icon{color:#94630f}
+@media(min-width:1200px){
+ #dashboard #dashboardV4 .home-legal-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:no-preference){
+ body :is(.home-legal-card,.case-card,.smart-action,.tab,.legal-tile,.btn,.guide-card,.button,.sidebar button){transition:background-color .25s,border-color .25s,color .25s,box-shadow .25s,translate .25s,scale .18s}
+ @media(hover:hover) and (pointer:fine){body :is(.home-legal-card,.case-card,.legal-tile,.guide-card):hover{translate:0 -2px;box-shadow:0 5px 16px #14274415}}
+ body :is(.home-legal-card,.smart-action,.btn,.button,.tab):active{scale:.98}
+}
+body .topbar,body .hero,body[data-aop-lang-scope=public]>header{background:linear-gradient(110deg,#061732,#102e54);border-color:#d7ac54}
+body .hero .button:not(.secondary),body .topbar .button{background:linear-gradient(110deg,#fadd9b,#ebbd5d);color:#0a1d38;border-color:#c89c45}
+body .guide-card{background:var(--ra-paper);border-color:var(--ra-line)}
+body .guide-card:hover{border-color:#b68730}
