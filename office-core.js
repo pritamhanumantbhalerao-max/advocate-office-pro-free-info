@@ -401,27 +401,77 @@ if($('dashboardV4')){
  $('dashRemindersDiary').onclick=homeOpenDiary;
 }
 
+const invoiceNative=navigator.userAgent.includes('AdvProDocumentNative/1');
+const invoiceAndroid=(()=>{
+ if(!invoiceNative)return null;
+ const studioInfo=window.aopDocumentExportInfo,studioChunk=window.aopDocumentExportChunk;
+ let ready=null;
+ const visible=()=>!$('invoicePreview').classList.contains('hidden');
+ const valid=()=>ready&&ready.controls.isConnected&&visible()&&window.aopOfficeReady&&
+   !document.body.classList.contains('locked')&&ready.owner===cloud.userId;
+ window.aopDocumentExportInfo=()=>{
+   if(!visible())return studioInfo?.()||'';
+   if(!valid())return '';
+   const {token,name,size,data}=ready;
+   return JSON.stringify({token,name,size,length:data.length});
+ };
+ window.aopDocumentExportChunk=(token,start,n)=>{
+   if(!visible())return studioChunk?.(token,start,n)||'';
+   return valid()&&token===ready.token&&Number.isInteger(start)&&start>=0&&Number.isInteger(n)&&n>0&&n<=65536?
+     ready.data.slice(start,start+n):'';
+ };
+ return async function(blob,filename,controls,button){
+   const owner=cloud.userId;
+   if(blob.size>20*1024*1024)throw Error('PDF exceeds 20 MB. Reduce the photo or signature size.');
+   const data=await new Promise((resolve,reject)=>{
+     const reader=new FileReader();
+     reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+     reader.onerror=()=>reject(Error('Cannot read PDF'));
+     reader.readAsDataURL(blob);
+   });
+   if(!controls.isConnected||!owner||owner!==cloud.userId)return;
+   if(!data?.startsWith('JVBERi0')||data.length!==4*Math.ceil(blob.size/3))throw Error('Invalid PDF');
+   let base=filename.slice(0,-4).replace(/[\u202a-\u202e\u2066-\u2069]/g,'');
+   const encoder=new TextEncoder();
+   while(base.length>106||encoder.encode(base).length>240)base=Array.from(base).slice(0,-1).join('');
+   const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+   ready={token,name:(base.trim()||'Invoice')+'.pdf',size:blob.size,data,owner,controls};
+   const open=path=>{
+     if(!valid()||ready.token!==token)return;
+     location.href='advpro://document-pdf/'+path;
+   };
+   const direct=navigator.userAgent.includes('AdvProWhatsAppPdf/1');
+   controls.textContent=direct?'PDF ready. Choose the recipient in WhatsApp. ':'PDF ready. Select WhatsApp from the share menu. ';
+   button(direct?'WhatsApp PDF':'Share PDF · WhatsApp',()=>open(direct?'whatsapp':'share')).style.cssText='background:#08765a;color:white';
+   button('Download PDF / सेव्ह करा',()=>open('save')).classList.add('gold');
+   if(direct)button('Other apps',()=>open('share'));
+ };
+})();
 async function shareWhatsApp(id){
  const x=db.invoices.find(i=>i.id===id); if(!x)return;
  viewInvoice(id);
+ if(!invoiceNative)return prepareInvoicePdf(x);
+}
+async function prepareInvoicePdf(x){
  const actions=document.querySelector('#invoicePreview .actions');
  const old=document.getElementById('pdfShareControls'); if(old)old.remove();
  const controls=document.createElement('div'); controls.id='pdfShareControls'; controls.className='no-print actions'; controls.setAttribute('role','status'); controls.textContent='Preparing designed PDF…'; actions.after(controls);
  let phone=String(x.phone||'').replace(/\D/g,''); if(phone.length===10)phone='91'+phone; else if(phone.startsWith('00'))phone=phone.slice(2); if(!/^[1-9]\d{7,14}$/.test(phone))phone='';
  const chat=()=>window.open('https://wa.me/'+phone,'_blank','noopener,noreferrer');
- function button(label,fn){const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
+ function button(label,fn){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=fn;controls.append(b);return b;}
  try {
  if(typeof html2pdf!=='function'){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/html2pdf.bundle.min.js';s.onload=resolve;s.onerror=()=>reject(Error('PDF library unavailable. Use Print / Save as PDF.'));document.head.append(s);});}if(typeof html2pdf!=='function')throw Error('PDF library unavailable');
  const sheet=document.querySelector('#invoicePreview .legal-sheet');
  await Promise.all([...sheet.querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))); if(document.fonts)await document.fonts.ready;
  const safeName=v=>String(v||'').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/\s+/g,' ').trim().slice(0,100);const filename=(safeName(x.client)||'Client')+' - Invoice '+(safeName(x.number)||'Bill')+'.pdf';
  const capture=sheet.cloneNode(true);capture.classList.add('pdf-capture');const stage=document.createElement('div');stage.style.cssText='position:absolute;left:0;top:0;width:733px;background:white;z-index:2147483647;pointer-events:none';stage.append(capture);document.body.append(stage);let blob;try{for(const svg of capture.querySelectorAll('.adv-logo svg')){const copy=svg.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.setAttribute('width','240');copy.setAttribute('height','240');const source=new Image();source.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(copy));await source.decode();const raster=document.createElement('canvas');raster.width=240;raster.height=240;raster.getContext('2d').drawImage(source,0,0,240,240);const logo=document.createElement('img');logo.alt='Advocate logo';logo.src=raster.toDataURL('image/png');logo.style.cssText='display:block;width:100%;height:100%;object-fit:contain';svg.replaceWith(logo);}await Promise.all([...capture.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));const worker=html2pdf().set({margin:[8,8,8,8],filename,image:{type:'jpeg',quality:0.96},html2canvas:{scale:2,backgroundColor:'#ffffff',windowWidth:1000,scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},pagebreak:{mode:[]}}).from(capture);const canvas=await worker.toCanvas().get('canvas');if(!canvas.width||!canvas.height)throw Error('Invalid invoice canvas');const template=await worker.toPdf().get('pdf');const out=template;if(typeof out.addImage!=='function')throw Error('PDF engine initialization failed');while(out.getNumberOfPages()>1)out.deletePage(out.getNumberOfPages());out.setFillColor(255,255,255);out.rect(0,0,210,297,'F');const width=194;const maxHeight=281;const ratio=canvas.height/canvas.width;if(ratio<=1.75){const w=Math.min(width,maxHeight/ratio);out.addImage(canvas.toDataURL('image/jpeg',0.96),'JPEG',(210-w)/2,8,w,w*ratio);}else{const sliceHeight=Math.floor(canvas.width*maxHeight/width);for(let y=0;y<canvas.height;y+=sliceHeight){if(y)out.addPage();const part=document.createElement('canvas');part.width=canvas.width;part.height=Math.min(sliceHeight,canvas.height-y);part.getContext('2d').drawImage(canvas,0,y,canvas.width,part.height,0,0,part.width,part.height);out.addImage(part.toDataURL('image/jpeg',0.96),'JPEG',8,8,width,part.height*width/part.width);}}blob=out.output('blob');}finally{stage.remove();}if(!blob||!blob.size)throw Error('Empty PDF');
+ if(invoiceNative){await invoiceAndroid(blob,filename,controls,button);return;}
  let file=null;try{file=new File([blob],filename,{type:'application/pdf'});}catch(e){}
  const download=()=>{if(window.OfficePdf&&typeof window.OfficePdf.postMessage==='function'){const reader=new FileReader();reader.onload=()=>window.OfficePdf.postMessage(JSON.stringify({name:filename,base64:String(reader.result).split(',')[1]}));reader.onerror=()=>window.AOPDialog.alert('PDF read failed');reader.readAsDataURL(blob);return;}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
  controls.textContent='PDF ready. Choose WhatsApp and the client in the share menu, or download and attach in the client chat. ';
  if(file && navigator.share && navigator.canShare && navigator.canShare({files:[file]}))button('Share PDF (choose WhatsApp)',async()=>{try{await navigator.share({files:[file],title:filename});}catch(e){if(e.name!=='AbortError')window.AOPDialog.alert('Sharing unavailable. Use Download PDF and Open Client WhatsApp.');}});
  button('Download PDF',download);button('Open PDF',()=>{if(window.OfficePdf){download();return;}const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),120000);});button('Open Client WhatsApp',chat);
- }catch(e){controls.textContent='PDF generation unavailable: '+e.message+' Use Print / Save as PDF and attach the saved file in WhatsApp. ';button('Print / Save as PDF',()=>printOfficeInvoice());button('Open Client WhatsApp',chat);}
+ }catch(e){if(invoiceNative){controls.textContent='PDF unavailable. '+e.message+' ';button('Retry PDF',()=>prepareInvoicePdf(x));return;}controls.textContent='PDF generation unavailable: '+e.message+' Use Print / Save as PDF and attach the saved file in WhatsApp. ';button('Print / Save as PDF',()=>printOfficeInvoice());button('Open Client WhatsApp',chat);}
 }
 function renderInvoices(){let q=$('invoiceSearch').value.toLowerCase();$('invoiceRows').innerHTML=db.invoices.filter(x=>[x.number,x.client,x.caseNo].join(' ').toLowerCase().includes(q)).map(x=>`<tr><td>${esc(x.number)}</td><td>${esc(x.date)}</td><td>${esc(x.client)}<br><small>${esc(x.caseNo)}</small></td><td>${money(x.total)}</td><td>${money(x.received)}</td><td>${money(x.due)}</td><td><button class="btn light" onclick="viewInvoice('${x.id}')">View / PDF</button> <button class="btn" style="background:#128c7e;color:white" onclick="shareWhatsApp('${x.id}')">WhatsApp PDF</button> <button class="btn gold" onclick="editInvoice('${x.id}')">Edit</button> <button class="btn light" onclick="recordPayment('${x.id}')">Payment</button> ${Number(x.received)>0?`<button class="btn light" onclick="feeOpenReceipt('${x.id}')">Receipt</button>`:""} ${Number(x.due)>0?`<button class="btn gold" onclick="setPaymentReminder(\'${x.id}\')">Reminder</button>`:""} <button class="btn danger" onclick="deleteInvoice('${x.id}')">Delete</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">No invoices found.</td></tr>'}
 $('invoiceSearch').oninput=renderInvoices;
@@ -429,7 +479,7 @@ function editInvoice(id){let x=db.invoices.find(i=>i.id===id);if(!x)return;invoi
 $('cancelEdit').onclick=()=>resetForm();
 function printOfficeInvoice(){document.body.classList.add('print-invoice');if(window.OfficePdf&&typeof window.OfficePdf.postMessage==='function'){window.OfficePdf.postMessage(JSON.stringify({action:'print'}));return;}window.print();}
 function viewInvoice(id){let x=db.invoices.find(i=>i.id===id);if(x)preview(x)}
-function preview(x){let s=db.settings;let p=$('invoicePreview');p.innerHTML=`<div class="no-print actions"><button type="button" class="btn light" id="v6FullScreen" onclick="v6TogglePreview()">Full-screen view</button><button class="btn gold" onclick="printOfficeInvoice()">Print / Save as PDF</button><button class="btn" style="background:#128c7e;color:white" onclick="shareWhatsApp('${x.id}')">Share Invoice PDF</button>${Number(x.received)>0?`<button class="btn light" onclick="feeOpenReceipt('${x.id}')">Fee receipt</button>`:""}<button class="btn light" onclick="officeBack()">Back</button></div><article class="legal-sheet"><div class="legal-banner">${brandingImage(s.photo,'invoice-profile','Advocate photo')}<div class="adv-logo">
+function preview(x){let s=db.settings;let p=$('invoicePreview');p.innerHTML=`<div class="no-print actions"><button type="button" class="btn light" id="v6FullScreen" onclick="v6TogglePreview()">Full-screen view</button>${invoiceNative?'':`<button class="btn gold" onclick="printOfficeInvoice()">Print / Save as PDF</button><button class="btn" style="background:#128c7e;color:white" onclick="shareWhatsApp('${x.id}')">Share Invoice PDF</button>`}${Number(x.received)>0?`<button class="btn light" onclick="feeOpenReceipt('${x.id}')">Fee receipt</button>`:""}<button class="btn light" onclick="officeBack()">Back</button></div><article class="legal-sheet"><div class="legal-banner">${brandingImage(s.photo,'invoice-profile','Advocate photo')}<div class="adv-logo">
 <svg viewBox="0 0 100 100" role="img" xmlns="http://www.w3.org/2000/svg">
 <circle cx="50" cy="50" r="46" fill="none" stroke="#d7ad56" stroke-width="3"/>
 <circle cx="50" cy="50" r="40" fill="none" stroke="#d7ad56" stroke-width="1" opacity=".7"/>
@@ -437,7 +487,7 @@ function preview(x){let s=db.settings;let p=$('invoicePreview');p.innerHTML=`<di
 <path d="M28 31L17 52H39L28 31ZM72 31L61 52H83L72 31Z" fill="none" stroke="#f3d58c" stroke-width="2.5" stroke-linejoin="round"/>
 <path d="M17 52Q28 60 39 52M61 52Q72 60 83 52" fill="none" stroke="#f3d58c" stroke-width="2"/>
 <path d="M42 20H58" stroke="#f3d58c" stroke-width="3" stroke-linecap="round"/>
-</svg></div><div><h2>${esc(s.name||'Advocate')}</h2><div class="subtitle">ADVOCATE &amp; LEGAL SERVICES</div><div class="office">${esc(s.address||'')}<br>${esc(s.contact||'')}<br>${s.enroll?'Enrollment No.: '+esc(s.enroll):''}</div></div></div><div class="legal-title"><div><h2>PROFESSIONAL FEE BILL</h2><small>व्यावसायिक वकील फी बिल</small></div><div><b>${esc(x.number)}</b><br>Date: ${esc(x.date)}<br>Due: ${esc(x.dueDate)}</div></div><div class="legal-client"><small>BILL TO / पक्षकार</small><br><strong>${esc(x.client)}</strong><br>${esc(x.phone)}<br>Case No. / प्रकरण क्र.: ${esc(x.caseNo||'—')}<br>Court / न्यायालय: ${esc(x.court||'—')}</div><div class="invoice-items"><table><thead><tr><th>#</th><th>Description</th><th>Qty</th><th>Rate</th><th class="right">Amount</th></tr></thead><tbody>${x.items.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.description)}</td><td>${it.qty}</td><td>${money(it.rate)}</td><td class="right">${money(it.amount)}</td></tr>`).join('')}</tbody></table></div><div class="totalbox"><div class="totalrow"><span>Subtotal</span><b>${money(x.subtotal)}</b></div><div class="totalrow"><span>Discount</span><b>${money(x.discount)}</b></div><div class="totalrow grand"><span>Total</span><b>${money(x.total)}</b></div><div class="totalrow"><span>Received</span><b>${money(x.received)}</b></div><div class="totalrow balance-line"><span>Balance Due / बाकी</span><b>${money(x.due)}</b></div></div><div style="margin-top:15px"><b>Payment Status:</b> ${esc(x.status)} &nbsp; <b>Mode:</b> ${esc(x.paymentMode)}<br><b>Notes:</b> ${esc(x.notes||'-')}</div><div class="invoice-footer"><div>${s.upi?'UPI: '+esc(s.upi):'Thank you.'}<br><small>Computer-generated fee invoice.</small></div><div class="signature">${brandingImage(s.signature,'invoice-signature','Authorized signature')}${brandingImage(s.stamp,'invoice-stamp','Office stamp')}<b>${esc(s.name||'Advocate')}</b><small>Authorized Signature / स्वाक्षरी</small></div></div><div class="footnote">PROFESSIONAL FEE BILL · COMPUTER GENERATED</div></article>`;showTab('invoicePreview')}
+</svg></div><div><h2>${esc(s.name||'Advocate')}</h2><div class="subtitle">ADVOCATE &amp; LEGAL SERVICES</div><div class="office">${esc(s.address||'')}<br>${esc(s.contact||'')}<br>${s.enroll?'Enrollment No.: '+esc(s.enroll):''}</div></div></div><div class="legal-title"><div><h2>PROFESSIONAL FEE BILL</h2><small>व्यावसायिक वकील फी बिल</small></div><div><b>${esc(x.number)}</b><br>Date: ${esc(x.date)}<br>Due: ${esc(x.dueDate)}</div></div><div class="legal-client"><small>BILL TO / पक्षकार</small><br><strong>${esc(x.client)}</strong><br>${esc(x.phone)}<br>Case No. / प्रकरण क्र.: ${esc(x.caseNo||'—')}<br>Court / न्यायालय: ${esc(x.court||'—')}</div><div class="invoice-items"><table><thead><tr><th>#</th><th>Description</th><th>Qty</th><th>Rate</th><th class="right">Amount</th></tr></thead><tbody>${x.items.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.description)}</td><td>${it.qty}</td><td>${money(it.rate)}</td><td class="right">${money(it.amount)}</td></tr>`).join('')}</tbody></table></div><div class="totalbox"><div class="totalrow"><span>Subtotal</span><b>${money(x.subtotal)}</b></div><div class="totalrow"><span>Discount</span><b>${money(x.discount)}</b></div><div class="totalrow grand"><span>Total</span><b>${money(x.total)}</b></div><div class="totalrow"><span>Received</span><b>${money(x.received)}</b></div><div class="totalrow balance-line"><span>Balance Due / बाकी</span><b>${money(x.due)}</b></div></div><div style="margin-top:15px"><b>Payment Status:</b> ${esc(x.status)} &nbsp; <b>Mode:</b> ${esc(x.paymentMode)}<br><b>Notes:</b> ${esc(x.notes||'-')}</div><div class="invoice-footer"><div>${s.upi?'UPI: '+esc(s.upi):'Thank you.'}<br><small>Computer-generated fee invoice.</small></div><div class="signature">${brandingImage(s.signature,'invoice-signature','Authorized signature')}${brandingImage(s.stamp,'invoice-stamp','Office stamp')}<b>${esc(s.name||'Advocate')}</b><small>Authorized Signature / स्वाक्षरी</small></div></div><div class="footnote">PROFESSIONAL FEE BILL · COMPUTER GENERATED</div></article>`;showTab('invoicePreview');if(invoiceNative)prepareInvoicePdf(x)}
 // Case file edits use the same versioned office save queue and receipt rules as the invoice screen.
 async function saveCaseFinance(ref,kind,entry,original,patch){
  const invoice=kind==="invoice",records=invoice?db.invoices:db.officeExpenses;
