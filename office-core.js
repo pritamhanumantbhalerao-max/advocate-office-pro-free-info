@@ -272,17 +272,17 @@ function smartRefreshTools(){
 }
 function renderSmartHome(){
  if(!$('dashboard').classList.contains('hidden'))window.AOPBoard?.home?.();
- if(!$('smartToday'))return;const s=smartSnapshot();
- for(const [id,value] of Object.entries({smartToday:window.AOPBoard?.count?.(db.ecourtCases||[],today())??s.hearings,smartUpcomingValue:s.upcoming,smartDue:money(s.balance),smartTasksValue:s.tasks+s.staffPending,smartReminderCount:s.hearings+s.dueTasks+s.staffDue+s.appointments+s.dueFees,smartRemStaff:s.staffPending,smartRemHearings:s.hearings,smartRemTasks:s.dueTasks,smartRemAppointments:s.appointments,smartRemFees:s.dueFees}))smartSet(id,value);
+ if(!$('smartReminderCenter'))return;const s=smartSnapshot();
+ for(const [id,value] of Object.entries({smartUpcomingValue:s.upcoming,smartDue:money(s.balance),smartTasksValue:s.tasks+s.staffPending,smartReminderCount:s.hearings+s.dueTasks+s.staffDue+s.appointments+s.dueFees,smartRemStaff:s.staffPending,smartRemHearings:s.hearings,smartRemTasks:s.dueTasks,smartRemAppointments:s.appointments,smartRemFees:s.dueFees}))smartSet(id,value);
  smartSync();if($('smartSearchInput')?.value.trim())smartSearch();
 }
 function smartFocusSection(id){const el=$(id);if(el){el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});el.tabIndex=-1;el.focus({preventScroll:true})}}
 
 /* Premium V6: private presentation preferences and recorded-work views. */
 const v6Sections=[
- ['smart-overview','Today’s overview','smartOverview'],['smart-actions-section','Quick actions','smartQuick'],['home-legal-tools','Legal tools','tools'],['home-court-grid','Court reminders','reminder'],['home-shortcuts','Workspace','dashboard'],['home-finance','Fee overview','feeOverview'],['home-content-grid','Payment reminders / Invoices','paymentReminders'],['v6-recent','Recent recorded work','v6Recent'],['v6-financial','Weekly office cash flow','v6Financial']
+ ['home-court-board','Smart Court Board','v6CourtBoard'],['smart-actions-section','Quick actions','smartQuick'],['home-legal-tools','Legal tools','tools'],['home-court-grid','Court reminders','reminder'],['home-shortcuts','Workspace','dashboard'],['home-finance','Fee overview','feeOverview'],['home-content-grid','Payment reminders / Invoices','paymentReminders'],['v6-recent','Recent recorded work','v6Recent'],['v6-financial','Weekly office cash flow','v6Financial']
 ];
-const v6Catalog={"v6Create":{"en":"Create","mr":"तयार करा"},"v6Account":{"en":"Account","mr":"खाते"},"v6Layout":{"en":"Customize homepage","mr":"मुख्यपृष्ठ मांडणी"},"v6Recent":{"en":"Recent recorded work","mr":"अलीकडील जतन केलेली कामे"},"v6Financial":{"en":"Weekly office cash flow","mr":"साप्ताहिक कार्यालयीन हिशोब"},"v6Timeline":{"en":"Case timeline","mr":"प्रकरण कालक्रम"},"v6Restore":{"en":"Restore draft","mr":"मसुदा परत मिळवा"},"v6Remember":{"en":"Remember username on this device","mr":"या डिव्हाइसवर वापरकर्तानाव लक्षात ठेवा"},"v6LargeText":{"en":"Larger text","mr":"मोठा मजकूर"},"v6FullScreen":{"en":"Full-screen view","mr":"पूर्ण स्क्रीन"},"v6ExitFull":{"en":"Exit full screen","mr":"पूर्ण स्क्रीनमधून बाहेर"},"v6BillDetails":{"en":"Bill details","mr":"बिल तपशील"},"v6Review":{"en":"Review and save","mr":"तपासा आणि जतन करा"},"v6ResetLayout":{"en":"Reset layout","mr":"मांडणी पूर्ववत करा"},"v6FilterPage":{"en":"Filter this page","mr":"या पानावरील फिल्टर"},"v6Unblocked":{"en":"Unblocked accounts","mr":"अनब्लॉक केलेली खाती"}};
+const v6Catalog={"v6CourtBoard":{"en":"Smart Court Board","mr":"न्यायालयीन कामकाज"},"v6Create":{"en":"Create","mr":"तयार करा"},"v6Account":{"en":"Account","mr":"खाते"},"v6Layout":{"en":"Customize homepage","mr":"मुख्यपृष्ठ मांडणी"},"v6Recent":{"en":"Recent recorded work","mr":"अलीकडील जतन केलेली कामे"},"v6Financial":{"en":"Weekly office cash flow","mr":"साप्ताहिक कार्यालयीन हिशोब"},"v6Timeline":{"en":"Case timeline","mr":"प्रकरण कालक्रम"},"v6Restore":{"en":"Restore draft","mr":"मसुदा परत मिळवा"},"v6Remember":{"en":"Remember username on this device","mr":"या डिव्हाइसवर वापरकर्तानाव लक्षात ठेवा"},"v6LargeText":{"en":"Larger text","mr":"मोठा मजकूर"},"v6FullScreen":{"en":"Full-screen view","mr":"पूर्ण स्क्रीन"},"v6ExitFull":{"en":"Exit full screen","mr":"पूर्ण स्क्रीनमधून बाहेर"},"v6BillDetails":{"en":"Bill details","mr":"बिल तपशील"},"v6Review":{"en":"Review and save","mr":"तपासा आणि जतन करा"},"v6ResetLayout":{"en":"Reset layout","mr":"मांडणी पूर्ववत करा"},"v6FilterPage":{"en":"Filter this page","mr":"या पानावरील फिल्टर"},"v6Unblocked":{"en":"Unblocked accounts","mr":"अनब्लॉक केलेली खाती"}};
 function v6Label(el,key,primary=null){
  const row=v6Catalog[key],en=primary||row?.en||key;const s=homeElem('span','aop-secondary aop-line',row?.mr||'');s.dataset.aopL10n=key;s.lang='mr';s.dir='ltr';el.replaceChildren(document.createTextNode(en+' '),s);return el;
 }
@@ -291,14 +291,13 @@ function v6Read(key,fallback){try{return JSON.parse(localStorage.getItem(v6Pref(
 function v6Write(key,value){try{localStorage.setItem(v6Pref(key),JSON.stringify(value))}catch{}}
 let v6Order=null;
 function v6LayoutOrder(value){
- const valid=v6Sections.map(v=>v[0]),given=Array.isArray(value)?value.filter((x,i,a)=>valid.includes(x)&&a.indexOf(x)===i):[];const priority=['smart-overview','smart-actions-section','home-legal-tools'];return [...priority,...[...given,...valid.filter(x=>!given.includes(x))].filter(x=>!priority.includes(x))];
+ const valid=v6Sections.map(v=>v[0]),given=Array.isArray(value)?value.filter((x,i,a)=>valid.includes(x)&&a.indexOf(x)===i):[];const priority=['home-court-board','smart-actions-section','home-legal-tools'];return [...priority,...[...given,...valid.filter(x=>!given.includes(x))].filter(x=>!priority.includes(x))];
 }
 function v6RenderLayout(){
  const parent=$('dashboardV4'),anchor=$('smartSync'),host=$('v6LayoutOptions');if(!parent||!anchor||!host)return;
  v6Order=v6LayoutOrder(v6Order||v6Read('layout',null));
  // Keep identity/search at the top and sync/backup controls at the end.
  for(const name of v6Order){const el=parent.querySelector(':scope > .'+name);if(el)parent.insertBefore(el,anchor)}
- if($('courtBoard'))parent.querySelector(':scope > .smart-overview')?.after($('courtBoard'));
  host.replaceChildren();
  for(const [i,name] of v6Order.entries()){const meta=v6Sections.find(x=>x[0]===name),row=homeElem('div','v6-layout-row'),title=v6Label(homeElem('strong',''),meta[2],meta[1]);const up=homeBtn('↑','light',()=>v6Move(i,-1)),down=homeBtn('↓','light',()=>v6Move(i,1));up.disabled=i<=3;down.disabled=i<3||i===v6Order.length-1;up.setAttribute('aria-label','Move '+meta[1]+' up');down.setAttribute('aria-label','Move '+meta[1]+' down');row.append(title,up,down);host.append(row)}
 }
@@ -376,10 +375,9 @@ function initSmartHome(){
  const bind=(id,fn)=>{const el=$(id);if(el)el.addEventListener('click',fn)};
  $('smartSearchInput').addEventListener('input',smartSearch);
  $('smartSearchInput').addEventListener('keydown',e=>{if(e.key==='Escape'){e.currentTarget.value='';smartSearch()}else if(e.key==='Enter'){const first=$('smartSearchResults').querySelector('button');if(first){e.preventDefault();first.click()}}});
- bind('smartTodayBtn',()=>window.AOPBoard&&window.AOPPremium?.openBoard?window.AOPBoard.open():smartFocusSection('hearingNotice'));bind('smartUpcomingBtn',()=>homeOpenDiary());bind('smartFeeBtn',()=>smartFocusSection('sDue'));
+ bind('smartUpcomingBtn',()=>homeOpenDiary());bind('smartFeeBtn',()=>smartFocusSection('sDue'));
  bind('smartTasksBtn',()=>navigateOffice('legalWorkspace','planner'));
  bind('smartReminderHearings',()=>smartFocusSection('hearingNotice'));bind('smartReminderTasks',()=>navigateOffice('legalWorkspace','planner'));bind('smartReminderStaff',()=>navigateOffice('staffManagement'));bind('smartReminderAppointments',()=>navigateOffice('legalWorkspace','appointment'));bind('smartReminderFees',()=>smartFocusSection('paymentReminderRows'));
- const center=$('smartReminderCenter'),bell=$('smartReminderButton');bind('smartReminderButton',()=>{center.open=!center.open;if(center.open)center.scrollIntoView({block:'nearest',behavior:'smooth'})});center.addEventListener('toggle',()=>bell.setAttribute('aria-expanded',String(center.open)));
  for(const id of ['smartAddCase','smartAddClient','smartAddExpense'])$(id).disabled=!writable;
  bind('smartAddCase',()=>{if(writable){homeGoto('caseList');editLocalCase(null)}});
  bind('smartAddClient',()=>{if(writable){homeGoto('clients');$('cName').focus()}});
