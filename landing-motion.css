@@ -59,3 +59,51 @@
  html{scroll-behavior:auto}
  body :is(.hero,.overview,.hero .wrap>div,.button,.guide-card,.platform-support,.topbar,.panel),body .hero::before{animation:none!important;transition:none!important;transform:none!important;translate:none!important}
 }
+
+.lp-back{display:none}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes lpSurf{from{transform:translate3d(-3%,10%,0) scaleY(.88)}to{transform:translate3d(-29%,-6%,0) scaleY(1.16)}}
+ @keyframes lpStream{to{stroke-dashoffset:-1}}
+ @keyframes lpSpark{0%,100%{opacity:.14;transform:translateY(12px)}45%{opacity:1}80%{opacity:.55;transform:translateY(-27px)}}
+ @keyframes lpBalance{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+ @keyframes lpGold{to{background-position:200% center}}
+ @keyframes lpLift{to{translate:0 -9px;box-shadow:0 20px 48px #0004,0 0 28px #ffcd743b}}
+ @keyframes lpPulse{50%{transform:scale(1.15) rotate(-7deg);color:#be8221}}
+ @keyframes lpBeacon{0%,100%{box-shadow:0 0 0 0 #ffcf7666}65%,99%{box-shadow:0 0 0 11px #ffcf7600}}
+ @keyframes lpBar{50%{transform:scaleX(1.9)}}
+ .hero .lp-tide{width:145%;height:37%;opacity:.57;animation:lpSurf 3.8s ease-in-out infinite alternate}
+ .hero .lp-back{display:block;opacity:.33;color:#89caff;bottom:0;animation:lpSurf 4.8s ease-in-out infinite alternate-reverse}
+ .lp-comet{stroke:#fff3bb;stroke-width:2.6;stroke-dasharray:.08 .92;animation:lpStream 3.6s linear infinite}
+ .lp-comet:nth-child(8){animation-delay:-1.4s}
+ .lp-comet:nth-child(12){animation-delay:-2.5s}
+ .hero .lp-sky{opacity:.88;animation:none}
+ .lp-sky circle{animation:lpSpark 4.9s var(--phase) ease-in-out infinite}
+ .hero .lp-emblem{width:108px;filter:drop-shadow(0 0 6px #ffcc6266)}
+ .hero .lp-emblem path:nth-child(3){transform-origin:55px 35px;animation:lpTrace 1s ease-out backwards,lpBalance 1.7s ease-in-out infinite alternate}
+ .hero .overview{animation:proEnter .5s ease-out backwards,lpLift 2.6s .5s ease-in-out infinite alternate}
+ .hero .overview:hover,.hero .overview:focus-within{animation-play-state:running,paused}
+ .hero .button:not(.secondary){animation:lpBeacon 2.8s infinite}
+ .hero .button:not(.secondary)::after,.topbar .button::after,.aop-subscription-card.lp-seen::after{animation:lpSweep 3.5s ease-in-out infinite}
+ .topbar .button::after{animation-delay:-1.5s}
+ @supports (background-clip:text){
+  .hero h1{background:linear-gradient(105deg,#fff 30%,#ffcf70 46%,#fff8da 52%,#fff 62%) 0 center/200% 100%;background-clip:text;color:transparent;animation:lpGold 4.6s linear infinite}
+  .hero h1 .aop-secondary{color:#fff}
+ }
+ .section>h2.lp-seen:after{animation:lpRule .5s ease-out,lpBar 3s .5s infinite ease-in-out}
+ .guide-card.lp-seen .lp-emblem{animation:lpPulse 3s calc(var(--seq,0)*.6s) infinite ease-in-out}
+ .guide-card,.two-col .panel,.faq details{position:relative}
+ .guide-card::before,.two-col .panel::before,.faq details::before{
+  content:"";position:absolute;inset:0 6% auto;height:3px;border-radius:5px;pointer-events:none;
+  background:linear-gradient(90deg,transparent 32%,#c88e26 46%,#ffe6a4 50%,#c88e26 54%,transparent 68%) 0 center/200% 100%;
+  animation:lpGold 3.6s calc(var(--seq,0)*-.7s) linear infinite
+ }
+ .faq details::before{height:1px;opacity:.6}
+ body .guide-card:hover,.two-col .panel:not(.faq):hover{background-color:#fffaeb;box-shadow:0 16px 34px #0b244623}
+ .lp-paused .hero :is(.lp-tide,.lp-comet,circle,.overview,.lp-emblem path,h1,.button){animation-play-state:paused}
+ @media(max-width:790px){.hero .lp-tide{height:22%}.hero .lp-emblem{width:90px}}
+}
+@media(forced-colors:active),print{.hero h1{background:none;color:inherit}}
+.hero .button.secondary{background:#10294b}
+.hero .button.secondary:hover{background:#1f4368;color:white}
+.hero .disclaimer{text-shadow:0 1px 3px #061732,0 0 5px #061732}
+.hero .lp-tide{mask-image:linear-gradient(90deg,#0005 35%,#000 65%)}
