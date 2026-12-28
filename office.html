@@ -487,6 +487,28 @@ body #wallet #walletAddExpense{--flow:#ae303e}
  #walletEntryForm[data-flow=expense] #cashCategory,#cashEditForm[data-flow=expense] #cashEditCategory{animation:wcOut .25s ease-out}
  @keyframes wcIn{from{opacity:.5;transform:translateY(-6px)}}@keyframes wcOut{from{opacity:.5;transform:translateY(6px)}}
 }
+</style><style>
+#welcomeBar{flex-direction:row;align-items:center;justify-content:flex-start;gap:14px}
+#welcomeBar .wb-name{padding-left:0;border:0}
+#welcomeBar .welcome-avatar,#cePortrait{
+ position:relative;flex:none;display:grid;place-items:center;isolation:isolate;
+ width:54px;height:54px;box-sizing:border-box;overflow:hidden;border-radius:50%;
+ background:linear-gradient(140deg,#224975,#081932);color:#ffe2a0;border:2px solid #f0c879;
+ box-shadow:0 0 0 3px #efc66e1f,0 4px 15px #020c2266;font:700 20px/1.3 system-ui;letter-spacing:normal
+}
+#welcomeBar #officePhoto,#officeLoading #cePortrait img{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;
+ border-radius:50%;background:#102847;border:none;z-index:1
+}
+#welcomeBar .welcome-avatar [hidden],body.locked #ceHello{display:none!important}
+#cePortrait{width:clamp(60px,11vh,92px);height:clamp(60px,11vh,92px);margin:0 auto 14px;font-size:24px}
+@media(max-width:480px){#welcomeBar{gap:11px}#welcomeBar .welcome-avatar{width:46px;height:46px;font-size:17px}}
+@media(max-height:460px){#cePortrait{height:46px;width:46px;margin-bottom:8px}#officeLoading .ce-art{width:100px}}
+@media(prefers-reduced-motion:no-preference){
+ #welcomeBar .welcome-avatar{animation:ceRise .5s ease-out both}
+ #ceHello:not([hidden]) #cePortrait{animation:portraitGlow .8s ease-out var(--ce-delay,0ms) both}
+ @keyframes portraitGlow{from{transform:scale(.88)}to{transform:scale(1);box-shadow:0 0 0 4px #f6ce7529,0 0 24px #f6ce7547}}
+}
 </style></head>
 <body class="locked" data-theme="light" data-aop-lang-scope="office"><div id="officeLoading" class="court-entry" role="status">
 <div class="ce-dust" aria-hidden="true"></div>
@@ -502,12 +524,19 @@ body #wallet #walletAddExpense{--flow:#ae303e}
 <path pathLength="1" class="ce-justice" stroke="#ffe7aa" stroke-width="2" d="M130 89V131M115 131H145M108 99H152M109 99L100 116H118L109 99M151 99L142 116H160L151 99M100 116Q109 125 118 116M142 116Q151 125 160 116"/>
 <circle pathLength="1" class="ce-justice" cx="130" cy="87" r="3"/></svg>
 <div class="ce-brand">Advocate Office <b>PRO</b></div><div class="ce-rule" aria-hidden="true"></div>
-<div id="ceHello" hidden>Welcome Back<div id="ceName"></div></div>
+<div id="ceHello" hidden><div id="cePortrait" class="welcome-avatar" aria-hidden="true"></div>Welcome Back<div id="ceName"></div></div>
 <p id="loadingNotice"></p><div id="loadingActions" hidden><a href="/office.html">Retry <span data-aop-l10n="retry" class="aop-secondary aop-slash" lang="mr" dir="ltr">पुन्हा प्रयत्न</span></a> · <a href="/login.html">Sign in <span data-aop-l10n="signIn" class="aop-secondary aop-slash" lang="mr" dir="ltr">साइन इन</span></a></div></div>
 <script id="courtEntrance">
 (()=>{
  const start=performance.now(), body=document.body, panel=document.getElementById('officeLoading');
  const hello=document.getElementById('ceHello'), name=document.getElementById('ceName');
+ const portrait=document.getElementById('cePortrait');
+ document.addEventListener('error',e=>{
+  if(e.target.id==='officePhoto'){
+   e.target.hidden=true;
+   document.getElementById('dashProfileInitials').hidden=false;
+  }
+ },true);
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  if(reduce.matches)return;
  const dust=panel.querySelector('.ce-dust');
@@ -518,7 +547,7 @@ body #wallet #walletAddExpense{--flow:#ae303e}
  }
  let timer;
  function finish(){
-  clearTimeout(timer);panel.classList.remove('present','leaving');hello.hidden=true;name.textContent='';
+  clearTimeout(timer);panel.classList.remove('present','leaving');hello.hidden=true;name.textContent='';portrait.replaceChildren();
   document.removeEventListener('keydown',skip);panel.removeEventListener('click',finish);
  }
  function skip(e){if(e.key==='Escape'||e.key==='Tab')finish()}
@@ -530,6 +559,15 @@ body #wallet #walletAddExpense{--flow:#ae303e}
   const elapsed=performance.now()-start;
   const label=document.getElementById('dashOfficeName')?.textContent.trim();
   name.textContent=label&&label!=='Advocate Office PRO'?label:'';
+  const photo=document.getElementById('officePhoto');
+  portrait.textContent=document.getElementById('dashProfileInitials').textContent;
+  if(photo&&!photo.hidden&&photo.getAttribute('src')){
+   const image=new Image();
+   image.alt='';
+   image.onerror=()=>image.remove();
+   image.src=photo.src;
+   portrait.append(image);
+  }
   hello.style.setProperty('--ce-delay',Math.max(0,1120-elapsed)+'ms');
   hello.hidden=false;
   panel.classList.add('present');
@@ -559,11 +597,12 @@ body #wallet #walletAddExpense{--flow:#ae303e}
 <div id="officeNavBar" class="office-nav-bar no-print" hidden aria-label="Screen navigation"><button type="button" id="officeBack" class="btn light"><span aria-hidden="true">‹</span> Back</button><span id="officeNavLabel" aria-live="polite"></span><button type="button" id="officeHome" class="btn light">Home <span data-aop-l10n="home" class="aop-secondary aop-slash" lang="mr" dir="ltr">मुख्यपृष्ठ</span></button></div>
 <section id="dashboard" class="page"><div id="dashboardV4">
 <section id="welcomeBar" aria-labelledby="dashOfficeName">
+ <div class="welcome-avatar" aria-hidden="true"><img id="officePhoto" class="office-profile" alt="" hidden><span id="dashProfileInitials">AP</span></div>
  <div class="wb-name"><span>Welcome back,</span><h2 id="dashOfficeName">Advocate Office PRO</h2></div>
 </section>
 <div hidden style="display:none">
  <div class="aop-profile-identity">
-  <div class="aop-profile-avatar" aria-hidden="true"><img id="officePhoto" class="office-profile" alt="" hidden><span id="dashProfileInitials">AP</span></div>
+  
   <div class="home-hero-copy"><p class="home-date" id="premiumDate"></p><p class="aop-profile-subtitle">Practice overview <span data-aop-l10n="practice" class="aop-secondary aop-slash" lang="mr" dir="ltr">कार्यालयाचा आढावा</span></p></div>
  </div>
  <details id="smartProfile" class="smart-profile"><summary>Office details <span data-aop-l10n="smartProfile" class="aop-secondary aop-line" lang="mr" dir="ltr">कार्यालयाची माहिती</span></summary><dl class="aop-profile-details" id="dashProfileDetails" hidden>
