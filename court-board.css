@@ -101,3 +101,18 @@
  #dashboard #courtBoard .cbStats button:nth-child(5) strong{animation-delay:360ms}
 }
 @media(max-width:760px){#dashboard #courtBoard{scroll-margin-top:80px}}
+
+#courtBoard .cbSlide{display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0}
+#courtBoard .cbSlideInner{min-height:0;overflow:hidden;min-width:0;padding-inline:2px}
+#courtBoard .cbSlideInner>.cbFlex{margin:12px 0}
+#courtBoard .cbSlide.cbExpanded{grid-template-rows:1fr;visibility:visible;opacity:1}
+#courtBoard .cbStats button[aria-expanded]::after{content:'';width:7px;height:7px;border:solid #f1ce83;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 0 6px}
+#courtBoard .cbStats button[aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)}
+#courtBoard .cbStats button[aria-expanded=true]{background:#ffdb8c20;box-shadow:inset 0 -2px #f1ce83}
+#courtBoard .cbStats button[aria-expanded]:focus-visible{outline:2px solid #ffe2a3;outline-offset:-2px}
+#courtBoard .cbClose{min-height:36px;padding:6px 10px}
+@media(prefers-reduced-motion:no-preference){
+ #courtBoard .cbSlide{transition:grid-template-rows .27s ease,opacity .19s ease,visibility 0s .27s}
+ #courtBoard .cbSlide.cbExpanded{transition-delay:0s}
+ #courtBoard .cbStats button[aria-expanded]::after{transition:transform .22s ease}
+}

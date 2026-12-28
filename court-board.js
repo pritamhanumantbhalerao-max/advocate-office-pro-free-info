@@ -29,9 +29,9 @@ window.AOPBoard=(()=>{
  }
  const following=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
  const ready=record=>Array.isArray(record?.tasks)&&record.tasks.length>0&&record.tasks.every(t=>t?.id&&t.done===true);
- let filter='All',query='',venue='',day='',clockTimer,base='';
+ let expanded=false,filter='All',query='',venue='',day='',clockTimer,base='';
  function switchDay(d){
-  day=d;filter='All';venue=query='';render();
+  expanded=false;day=d;filter='All';venue=query='';render();
   $('courtBoard').querySelector('.cbDays [aria-pressed=true]')?.focus({preventScroll:true});
  }
  function home(){
@@ -41,7 +41,7 @@ window.AOPBoard=(()=>{
  }
  function open(){
   navigateOffice('dashboard','',()=>{
-   day=base=today();filter='All';venue=query='';home();
+   expanded=true;day=base=today();filter='All';venue=query='';home();
    $('courtBoard').scrollIntoView({block:'start'});
    $('courtBoard').querySelector('.cbDays button')?.focus({preventScroll:true});
   });
@@ -49,7 +49,7 @@ window.AOPBoard=(()=>{
  function render(){
   const host=$('courtBoard');if(!host||host.hidden)return;
   const now=today(),tomorrow=following(now);
-  if(base!==now){day=base=now;filter='All';venue=query=''}
+  if(base!==now){expanded=false;day=base=now;filter='All';venue=query=''}
   const future=day===tomorrow,all=db.ecourtCases||[];
   const planned=all.filter(x=>x.date_next_list===tomorrow&&active(x,tomorrow));
   const rows=rowsFor(future?planned:all,day),n=rows.length;
@@ -75,7 +75,8 @@ window.AOPBoard=(()=>{
    hero.append(stats);
   }else{
   for(const [i,v] of ['All',...statuses].entries()){
-   const b=btn('',()=>choose(v,true));
+   const b=btn('',()=>{if(expanded&&filter===v)collapse();else choose(v,true)});
+   b.dataset.key=v;b.setAttribute('aria-controls','cbTodayPanel');
    b.append(el('strong','',i?rows.filter(r=>r.h.status===v).length:n),el('span','',i?v:'Total'),el('small','',i?mr[i-1]:'एकूण'));stats.append(b);
   }
   const progress=el('progress');progress.max=n||1;progress.value=finished;
@@ -89,7 +90,7 @@ window.AOPBoard=(()=>{
    const alert=el('div','cbAlert cbFlex');
    alert.append(el('strong','','⚠ '+collisions.length+' hearings · '+[...new Set(collisions.map(r=>r.h.time))].join(', ')+' IST · वेगवेगळी न्यायालये, एकच वेळ'),btn('View / पहा',()=>choose('Conflict',true)));host.append(alert);
   }
-  host.append(el('p','cbHint','Saved dates only · Verify with court. वेळ नोंदवल्यावरच एकाच वेळेच्या सुनावण्या तपासता येतील.'));
+  const hint=el('p','cbHint','Saved dates only · Verify with court. वेळ नोंदवल्यावरच एकाच वेळेच्या सुनावण्या तपासता येतील.');
   const tools=el('div','cbTools'),search=el('input');
   search.type='search';search.placeholder='Search parties, case number, CNR / शोधा';search.setAttribute('aria-label',search.placeholder);search.value=query;
   const courts=[...new Set(rows.map(r=>court(r.x)).filter(Boolean))].sort();
@@ -100,18 +101,41 @@ window.AOPBoard=(()=>{
   const pdf=btn('↓ PDF',()=>exportBoard(results,day,pdf),'cbGold');
   let results=[];
   if(future&&cloud.permission==='owner')bar.append(pdf);
-  host.append(bar,tools,chips,list);
-  function choose(v,reset=false){filter=v;if(reset){select.value=venue='';search.value=query=''}draw()}
+  const panel=el('div','cbSlide'),inner=el('div','cbSlideInner');
+  if(future)host.append(hint,bar,tools,chips,list);
+  else{
+   panel.id='cbTodayPanel';panel.setAttribute('role','region');panel.setAttribute('aria-label',"Today's cases / आजची प्रकरणे");
+   bar.append(btn('Close / बंद ×',collapse,'cbClose'));
+   inner.append(bar,tools,chips,list,hint);panel.append(inner);host.append(panel);
+   panel.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();collapse()}};
+  }
+  function syncPanel(){
+   if(future)return;
+   panel.classList.toggle('cbExpanded',expanded);
+   panel.toggleAttribute('inert',!expanded);
+   panel.setAttribute('aria-hidden',String(!expanded));
+   for(const b of stats.children)b.setAttribute('aria-expanded',String(expanded&&b.dataset.key===filter));
+  }
+  function collapse(){
+   const previous=stats.querySelector('[aria-expanded=true]')||stats.firstElementChild;
+   expanded=false;syncPanel();previous.focus({preventScroll:true});
+  }
+  function choose(v,reset=false){
+   if(!future)expanded=true;
+   filter=v;if(reset){select.value=venue='';search.value=query=''}draw();
+  }
   for(const v of ['All',...(future?['Prepared','Pending']:statuses),'Conflict']){
    const b=btn(v,()=>choose(v));b.dataset.key=v;chips.append(b);
   }
   function draw(){
+   syncPanel();
+   if(!future&&!expanded)return;
    for(const b of chips.children)b.setAttribute('aria-pressed',String(b.dataset.key===filter));
    results=rows.filter(({x,h,clash,prepared})=>(!venue||venue===court(x))&&(filter==='All'||(filter==='Conflict'?clash:future?filter===(prepared?'Prepared':'Pending'):filter===h.status))&&norm([casePartyTitle(x),caseTitle(x),x.cino,court(x),x.purpose_name].join(' ')).includes(norm(query)));
    pdf.disabled=!results.length;count.textContent=results.length+' / '+n;
    list.replaceChildren();
    for(const row of results)list.append(card(row,future));
-   if(!results.length)list.append(el('p','cbHint',n?'No matches / नोंद सापडली नाही':future?'No saved hearings tomorrow / उद्या सुनावणी नोंदलेली नाही':'No saved hearings today / आज कोणतीही सुनावणी नोंदलेली नाही.'));
+   if(!results.length)list.append(el('p','cbHint',n&&!future&&!query&&!venue&&filter==='Completed'?'No completed hearings / पूर्ण झालेल्या सुनावण्या नाहीत':n&&!future&&!query&&!venue&&filter==='Waiting'?'No waiting hearings / प्रतीक्षेत सुनावण्या नाहीत':n?'No matches / नोंद सापडली नाही':future?'No saved hearings tomorrow / उद्या सुनावणी नोंदलेली नाही':'No saved hearings today / आज कोणतीही सुनावणी नोंदलेली नाही.'));
   }
   search.oninput=()=>{query=search.value;draw()};select.onchange=()=>{venue=select.value;draw()};draw();
   clearTimeout(clockTimer);
