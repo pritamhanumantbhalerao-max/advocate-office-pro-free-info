@@ -45,3 +45,29 @@
 @media(prefers-reduced-motion:no-preference){.cbCard{animation:boardIn .23s ease-out}.cbHero{animation:boardIn .32s ease-out}@keyframes boardIn{from{opacity:.65;transform:translateY(6px)}}}
 @media(max-width:760px){.cbList{grid-template-columns:minmax(0,1fr)}#courtBoard .cbStats button,#courtBoard .cbStats small{font-size:10px}#courtBoard .cbStats strong{font-size:22px}.cbCard{padding:12px}#courtBoard button{padding:8px 6px;font-size:12px}.cbDate{display:flex;gap:10px;flex-wrap:wrap;font-size:12px}.cbChips{gap:5px}}
 @media(max-width:380px){.cbStats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}}
+
+/* Keep both titles readable over the navy panels, including translated text. */
+@media screen {
+ #caseList .case-calendar-tabs button.btn {transition-property:transform,box-shadow,border-color!important}
+ #caseList #courtBoard .cbHero h2,
+ #caseList #premiumDiary .calendar-hero h2 {
+   color:#ffdf94!important;
+   font-weight:750;
+   line-height:1.35;
+ }
+ #caseList #courtBoard .cbHero h2 *,
+ #caseList #premiumDiary .calendar-hero h2 *,
+ #caseList .case-calendar-tabs button.btn * {color:inherit!important;opacity:1}
+ #caseList #courtBoard .cbHero h2 + small,
+ #caseList #premiumDiary .calendar-hero p {color:#f1f6ff!important}
+ #caseList .case-calendar-tabs button.btn[aria-pressed=false] {
+   background:#fffdf7;color:#0b2443;border-color:#ad8843;
+ }
+ #caseList .case-calendar-tabs button.btn[aria-pressed=true] {
+   background:#0b2443;color:#ffdf94;border-color:#c49a4a;
+ }
+ #caseList .case-calendar-tabs button.btn[aria-pressed=false]:is(:hover,:focus-visible) {
+   background:#ffe5ad;color:#0b2443;
+ }
+ #caseList .case-calendar-tabs button.btn:focus-visible {outline:3px solid #2866ac;outline-offset:2px}
+}
