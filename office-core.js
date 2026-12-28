@@ -272,7 +272,7 @@ function smartRefreshTools(){
 }
 function renderSmartHome(){
  if(!$('smartToday'))return;const s=smartSnapshot();
- for(const [id,value] of Object.entries({smartToday:s.hearings,smartUpcomingValue:s.upcoming,smartDue:money(s.balance),smartTasksValue:s.tasks+s.staffPending,smartReminderCount:s.hearings+s.dueTasks+s.staffDue+s.appointments+s.dueFees,smartRemStaff:s.staffPending,smartRemHearings:s.hearings,smartRemTasks:s.dueTasks,smartRemAppointments:s.appointments,smartRemFees:s.dueFees}))smartSet(id,value);
+ for(const [id,value] of Object.entries({smartToday:window.AOPBoard?.count?.(db.ecourtCases||[],today())??s.hearings,smartUpcomingValue:s.upcoming,smartDue:money(s.balance),smartTasksValue:s.tasks+s.staffPending,smartReminderCount:s.hearings+s.dueTasks+s.staffDue+s.appointments+s.dueFees,smartRemStaff:s.staffPending,smartRemHearings:s.hearings,smartRemTasks:s.dueTasks,smartRemAppointments:s.appointments,smartRemFees:s.dueFees}))smartSet(id,value);
  smartSync();if($('smartSearchInput')?.value.trim())smartSearch();
 }
 function smartFocusSection(id){const el=$(id);if(el){el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});el.tabIndex=-1;el.focus({preventScroll:true})}}
@@ -374,7 +374,7 @@ function initSmartHome(){
  const bind=(id,fn)=>{const el=$(id);if(el)el.addEventListener('click',fn)};
  $('smartSearchInput').addEventListener('input',smartSearch);
  $('smartSearchInput').addEventListener('keydown',e=>{if(e.key==='Escape'){e.currentTarget.value='';smartSearch()}else if(e.key==='Enter'){const first=$('smartSearchResults').querySelector('button');if(first){e.preventDefault();first.click()}}});
- bind('smartTodayBtn',()=>smartFocusSection('hearingNotice'));bind('smartUpcomingBtn',()=>homeOpenDiary());bind('smartFeeBtn',()=>smartFocusSection('sDue'));
+ bind('smartTodayBtn',()=>window.AOPBoard&&window.AOPPremium?.openBoard?window.AOPBoard.open():smartFocusSection('hearingNotice'));bind('smartUpcomingBtn',()=>homeOpenDiary());bind('smartFeeBtn',()=>smartFocusSection('sDue'));
  bind('smartTasksBtn',()=>navigateOffice('legalWorkspace','planner'));
  bind('smartReminderHearings',()=>smartFocusSection('hearingNotice'));bind('smartReminderTasks',()=>navigateOffice('legalWorkspace','planner'));bind('smartReminderStaff',()=>navigateOffice('staffManagement'));bind('smartReminderAppointments',()=>navigateOffice('legalWorkspace','appointment'));bind('smartReminderFees',()=>smartFocusSection('paymentReminderRows'));
  const center=$('smartReminderCenter'),bell=$('smartReminderButton');bind('smartReminderButton',()=>{center.open=!center.open;if(center.open)center.scrollIntoView({block:'nearest',behavior:'smooth'})});center.addEventListener('toggle',()=>bell.setAttribute('aria-expanded',String(center.open)));
@@ -543,6 +543,9 @@ function representedPartyName(x){return representedPartyNames(x).join('; ')}
 function representedLabel(x){const role=representedRole(x);return role?representedRoles.find(([v])=>v===role)[1]:(x?.representedRole?'Needs selection':'Not set')}
 function mergeImportedCase(previous,incoming){
  const merged={...incoming};
+ delete merged.officeBoardV1;
+ if(previous?.officeBoardV1)merged.officeBoardV1=previous.officeBoardV1;
+ if(previous?.officeTimelineV1)merged.officeTimelineV1=previous.officeTimelineV1;
  // A court file may refresh court dates and parties, never the advocate's own choice.
  if(previous){merged.representedRole=previous.representedRole??'';merged.representedPartyNames=representedPartyNames(previous);merged.representedPartyName=representedPartyName(previous);if(Object.prototype.hasOwnProperty.call(previous,'note'))merged.note=previous.note;}
  // Keep the historical role on existing records; only an explicit new choice changes it.
@@ -1008,6 +1011,9 @@ try{window.AOPDocumentStudio?.start({getData:()=>db,userId:()=>cloud.userId,canS
 initOfficeNavigation();
 try{initSmartHome();v6Init()}catch(e){console.warn('Homepage enhancement unavailable',e)}
 window.AOPNativeReminderOpen=()=>{navigateOffice('dashboard','',()=>{const center=$('smartReminderCenter');if(center){center.open=true;center.scrollIntoView({block:'start',behavior:'smooth'})}})};
+if(window.AOPBoard&&window.AOPPremium?.openBoard&&$('courtBoardTab')){
+ $('courtBoardTab').hidden=false;$('courtBoardTab').onclick=()=>window.AOPBoard.open();
+}
 window.aopOfficeReady=true;
 
 

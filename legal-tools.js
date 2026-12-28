@@ -176,14 +176,15 @@ function caseFinance(host){
  const amount=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);
  const owner=()=>window.cloud?.permission==="owner"&&ctx.canWrite&&ctx.canSave();
  const changed=()=>selected.some(r=>r.box.checked!==(saved.get(r.key)===ref&&!r.box.disabled));
- const fingerprint=()=>JSON.stringify([root().caseFiguresV1,root().financeLinks,data.invoices.map(x=>[x.id,x.received,x.due]),data.officeExpenses.map(x=>[x.p3ExpenseId,x.amount])]);
+ const fingerprint=()=>JSON.stringify([root().caseFiguresV1,root().financeLinks,(data.dailyReceipts||[]).filter(x=>x.courtBoardRef===ref).map(x=>x.amount),data.invoices.map(x=>[x.id,x.received,x.due]),data.officeExpenses.map(x=>[x.p3ExpenseId,x.amount])]);
  const snapshot=fingerprint();
  const current=()=>owner()&&ctx.getData()===data&&fileRef.toUpperCase()===ref&&cases().filter(x=>String(x.cino).toUpperCase()===ref).length===1&&snapshot===fingerprint()&&!changed();
  const manage=E("details","legal-record case-link-manager"),caption=E("summary","","Manage invoice & expense links / जोडलेल्या नोंदी");
- manage.append(caption,E("p","legal-muted","Linking affects automatic totals. Editing a linked record changes the original invoice or expense."),save,linked,list);
+ manage.append(caption,E("p","legal-muted","Court Board direct receipts count in automatic totals. Edit them in Wallet. Linking affects automatic totals. Editing a linked record changes the original invoice or expense."),save,linked,list);
  host.append(summary,feedback,manage);
  function figures(values){
   const base={received:0,due:0,cost:0};
+  for(const receipt of data.dailyReceipts||[])if(receipt.courtBoardRef===ref)base.received+=Math.round(Number(receipt.amount||0)*100);
   for(const r of selected)if(r.box.checked){base.received+=r.paid;base.due+=r.due;base.cost+=r.cost}
   const totals={received:values.received??base.received,due:values.due??base.due,cost:values.cost??base.cost};
   base.net=totals.received-totals.cost;totals.net=base.net+(values.net??0);

@@ -1,0 +1,47 @@
+#courtBoard[hidden],#courtBoardTab[hidden]{display:none!important}
+#courtBoard,.cbDialog{color:#122742;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#courtBoard{min-width:0;margin:14px 0 32px}
+#caseList .case-calendar-tabs button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#caseList .case-calendar-tabs button[aria-pressed=true],#courtBoard .cbChips button[aria-pressed=true],#courtBoard .cbMain,.cbDialog .cbMain{background:#0c2647;color:white;border-color:#0c2647}
+.cbFlex,.cbTools,.cbChips{display:flex;flex-wrap:wrap;align-items:center;gap:9px;justify-content:space-between}
+#courtBoard .cbHero{background:linear-gradient(115deg,#06172e,#13375e);color:white;border-radius:16px;padding:clamp(12px,2vw,21px);box-shadow:0 6px 18px #0b23451c}
+#courtBoard .cbHero h2{margin:0;font-size:21px;color:white}
+#courtBoard .cbHero small{color:#c9daeb;font-size:12px}
+.cbDate{display:grid;color:#efd08b;text-align:right;font-variant-numeric:tabular-nums}
+.cbDate strong{color:white}
+.cbStats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid #e1b957aa;border-radius:12px;padding:12px 0;margin:16px 0 9px}
+#courtBoard button,.cbDialog button{cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:9px;background:#fff;border:1px solid #d6deea;color:#163350;padding:9px 12px;min-height:42px}
+#courtBoard .cbStats button{display:grid;gap:3px;background:transparent;min-width:0;padding:0 2px;color:#fff;border:0;border-radius:0;font-size:12px;justify-items:center}
+#courtBoard .cbStats button+button{border-left:1px solid #ffffff33}
+#courtBoard .cbStats strong{color:#f1ce83;font-size:28px;line-height:1.2}
+#courtBoard progress{display:block;accent-color:#edcc82;width:100%;height:6px;margin:10px 0}
+#courtBoard progress::-webkit-progress-value{background:#edcc82}
+#courtBoard progress::-webkit-progress-bar{background:#ffffff30}
+.cbAlert,.cbMeta{margin:12px 0;padding:10px 12px;border-radius:9px;background:#fff3da;color:#80480e;font-size:13px}
+.cbMeta{background:#f1f5fa;color:#172f4d;font-weight:600;white-space:pre-wrap}
+.cbHint,.cbDialog small{color:#52677d;font-size:13px}
+.cbTools input,.cbTools select,.cbDialog input,.cbDialog select,.cbDialog textarea{width:100%;min-width:0;background:white;color:#142d49;border:1px solid #ccd7e3;padding:11px;border-radius:9px;font:inherit}
+.cbTools input{flex:2 1 230px}.cbTools select{flex:1 1 170px}
+.cbChips{justify-content:flex-start;margin:12px 0 18px}
+.cbList,.cbActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.cbCard{display:flex;flex-direction:column;min-width:0;background:white;padding:16px;border:1px solid #dce4ee;border-radius:15px;box-shadow:0 3px 10px #10244408}
+.cbCard h3{margin:9px 0 5px;color:#102846;font-size:17px}
+.cbCard .cbFlex strong{color:#88621d}
+.cbCard p{white-space:pre-wrap;max-height:110px;overflow:auto}
+.cbActions{margin-top:auto;gap:8px}
+#courtBoard .cbGold{background:#edd094;border-color:#d7b168;color:#34270d}
+#courtBoard .cbGreen,.cbDialog .cbGreen{background:#e9f8ef;color:#16603d;border-color:#b9dfc9}
+.cbTag{padding:5px 10px;border-radius:18px;background:#ffefc9;color:#74480c;font-size:12px}
+.cb1{background:#e5edff;color:#214da5}.cb2{background:#dcf6e9;color:#14603b}.cb3{background:#f2eafe;color:#684493}
+.cbDialog{width:min(94vw,480px);max-height:88vh;overflow:auto;background:white;border:1px solid #dabc79;padding:0;border-radius:15px;margin:auto}
+.cbDialog::backdrop{background:#081831aa}
+.cbDialog form{display:grid;gap:10px;padding:18px}
+.cbDialog label{display:grid;gap:4px;font-weight:600}
+.cbDialog .case-editor-head{background:#0c2647;color:white;margin:-18px -18px 4px;padding:12px 16px}
+.cbDialog .case-editor-head strong{color:white}
+.cbError{color:#9b2e29}
+#courtBoard button:disabled,.cbDialog button:disabled{opacity:.55;cursor:default}
+@media(hover:hover){#courtBoard button:not(:disabled):hover,.cbDialog button:not(:disabled):hover{box-shadow:0 0 0 2px #d5ad5c}}
+@media(prefers-reduced-motion:no-preference){.cbCard{animation:boardIn .23s ease-out}.cbHero{animation:boardIn .32s ease-out}@keyframes boardIn{from{opacity:.65;transform:translateY(6px)}}}
+@media(max-width:760px){.cbList{grid-template-columns:minmax(0,1fr)}#courtBoard .cbStats button,#courtBoard .cbStats small{font-size:10px}#courtBoard .cbStats strong{font-size:22px}.cbCard{padding:12px}#courtBoard button{padding:8px 6px;font-size:12px}.cbDate{display:flex;gap:10px;flex-wrap:wrap;font-size:12px}.cbChips{gap:5px}}
+@media(max-width:380px){.cbStats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}}
