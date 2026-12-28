@@ -6,7 +6,7 @@ window.AOPBoard=(()=>{
  const statuses=['Waiting','Running','Completed','Adjourned'],mr=['प्रतीक्षेत','सुरू','पूर्ण','तहकूब'];
  const court=x=>String(x.establishment_name||x.court_name||'').trim();
  const id=x=>String(x.cino||'').toUpperCase();
- const state=(x,d)=>x.officeBoardV1?.day===d?x.officeBoardV1:{day:d,status:'Waiting'};
+ const state=(x,d)=>x.officeBoardV1?.day===d?x.officeBoardV1:{day:d,status:'Waiting',time:x.boardPlanV1?.day===d?x.boardPlanV1.time:''};
  const can=()=>writable&&!failed&&cloud.permission==='owner';
  const done=s=>s==='Completed'||s==='Adjourned';
  const stamp=()=>new Date().toISOString();
@@ -26,65 +26,96 @@ window.AOPBoard=(()=>{
   for(const r of rows)r.clash=!!r.key&&!done(r.h.status)&&slots.get(r.h.time)?.size>1;
   return rows.sort((a,b)=>(a.h.time||'99').localeCompare(b.h.time||'99')||a.key.localeCompare(b.key));
  }
- let filter='All',query='',venue='',day='',clockTimer,ui;
+ const following=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+ const ready=record=>Array.isArray(record?.tasks)&&record.tasks.length>0&&record.tasks.every(t=>t?.id&&t.done===true);
+ let filter='All',query='',venue='',day='',clockTimer,base='';
+ function switchDay(d){
+  day=d;filter='All';venue=query='';render();
+  $('courtBoard').querySelector('.cbDays [aria-pressed=true]')?.focus({preventScroll:true});
+ }
  function open(){
   navigateOffice('caseList','',()=>{
-   filter='All';venue=query='';window.AOPPremium.openBoard();
+   day=base=today();filter='All';venue=query='';window.AOPPremium.openBoard();
    $('courtBoardTab').scrollIntoView({block:'center'});
   });
  }
  function render(){
   const host=$('courtBoard');if(!host||host.hidden)return;
-  if(day!==today()){day=today();filter='All';venue=query=''}
-  const rows=rowsFor(db.ecourtCases,day),n=rows.length;
+  const now=today(),tomorrow=following(now);
+  if(base!==now){day=base=now;filter='All';venue=query=''}
+  const future=day===tomorrow,all=db.ecourtCases||[];
+  const planned=all.filter(x=>x.date_next_list===tomorrow&&active(x,tomorrow));
+  const rows=rowsFor(future?planned:all,day),n=rows.length;
+  const prep=new Map(smartRecords('preparation').map(r=>[String(r.caseRef).toUpperCase(),ready(r)]));
+  for(const r of rows)r.prepared=!!prep.get(id(r.x));
   const finished=rows.filter(r=>done(r.h.status)).length;
   const hero=el('div','cbHero'),top=el('div','cbFlex'),heading=el('div');
-  heading.append(el('h2','','⚖ Smart Court Board'),el('small','','Today’s Cases / आजची प्रकरणे'));
+  heading.append(el('h2','','⚖ Smart Court Board'),el('small','',future?'Tomorrow’s Cases / उद्याची प्रकरणे':'Today’s Cases / आजची प्रकरणे'));
   const clock=el('strong'),date=el('div','cbDate');date.append(el('span','',caseDateFormat(day)),clock);
-  top.append(heading,date);hero.append(top);
+  const days=el('div','cbDays');
+  for(const [d,label,num] of [[now,'Today / आज',all.filter(x=>active(x,now)).length],[tomorrow,'Tomorrow / उद्या',planned.length]]){
+   const b=btn(label+' ('+num+')',()=>switchDay(d));b.setAttribute('aria-pressed',String(d===day));days.append(b);
+  }
+  top.append(heading,date);hero.append(top,days);
   const stats=el('div','cbStats'),chips=el('div','cbChips'),list=el('div','cbList'),count=el('span');
+  if(future){
+   stats.classList.add('cbTomorrow');
+   const metrics=[['Cases','All',n],['Courts','All',new Set(rows.map(r=>r.key).filter(Boolean)).size],['Conflicts','Conflict',rows.filter(r=>r.clash).length],['Prepared','Prepared',rows.filter(r=>r.prepared).length]];
+   for(const [label,k,num] of metrics){
+    const b=btn('',()=>{choose(k,true);if(label==='Courts')select.focus()});
+    b.append(el('strong','',num),el('span','',label));stats.append(b);
+   }
+   hero.append(stats);
+  }else{
   for(const [i,v] of ['All',...statuses].entries()){
    const b=btn('',()=>choose(v,true));
    b.append(el('strong','',i?rows.filter(r=>r.h.status===v).length:n),el('span','',i?v:'Total'),el('small','',i?mr[i-1]:'एकूण'));stats.append(b);
   }
   const progress=el('progress');progress.max=n||1;progress.value=finished;
   hero.append(stats,progress,el('small','',finished+' / '+n+' completed or adjourned · पूर्ण किंवा तहकूब'));
+  }
   host.replaceChildren(hero);
   const collisions=rows.filter(r=>r.clash);
   if(collisions.length){
    const alert=el('div','cbAlert cbFlex');
-   alert.append(el('strong','','⚠ '+collisions.length+' hearings at overlapping times · वेगवेगळी न्यायालये, एकच वेळ'),btn('View / पहा',()=>choose('Conflict',true)));host.append(alert);
+   alert.append(el('strong','','⚠ '+collisions.length+' hearings · '+[...new Set(collisions.map(r=>r.h.time))].join(', ')+' IST · वेगवेगळी न्यायालये, एकच वेळ'),btn('View / पहा',()=>choose('Conflict',true)));host.append(alert);
   }
-  host.append(el('p','cbHint','Saved dates only · Verify with court. वेळ Hearing Update मध्ये नोंदवा. वेळ नसल्यास संघर्ष तपासता येत नाही.'));
+  host.append(el('p','cbHint','Saved dates only · Verify with court. वेळ नोंदवल्यावरच एकाच वेळेच्या सुनावण्या तपासता येतील.'));
   const tools=el('div','cbTools'),search=el('input');
   search.type='search';search.placeholder='Search parties, case number, CNR / शोधा';search.setAttribute('aria-label',search.placeholder);search.value=query;
   const courts=[...new Set(rows.map(r=>court(r.x)).filter(Boolean))].sort();
   if(!courts.includes(venue))venue='';
   const select=opt(['',...courts],venue);select.options[0].text='All courts / सर्व न्यायालये';select.setAttribute('aria-label','Court');
   tools.append(search,select);
-  const bar=el('div','cbFlex');count.setAttribute('role','status');bar.append(el('strong','',"Today's case list / आजची यादी"),count);
-  host.append(tools,chips,bar,list);
+  const bar=el('div','cbFlex');count.setAttribute('role','status');bar.append(el('strong','',future?'Tomorrow’s Cases / उद्याची यादी':"Today's case list / आजची यादी"),count);
+  const pdf=btn('↓ PDF',()=>exportBoard(results,day,pdf),'cbGold');
+  let results=[];
+  if(future&&cloud.permission==='owner')bar.append(pdf);
+  host.append(bar,tools,chips,list);
   function choose(v,reset=false){filter=v;if(reset){select.value=venue='';search.value=query=''}draw()}
-  for(const v of ['All',...statuses,'Conflict'])chips.append(btn(v,()=>choose(v)));
+  for(const v of ['All',...(future?['Prepared','Pending']:statuses),'Conflict']){
+   const b=btn(v,()=>choose(v));b.dataset.key=v;chips.append(b);
+  }
   function draw(){
-   for(const b of chips.children)b.setAttribute('aria-pressed',String(b.textContent===filter));
-   const results=rows.filter(({x,h,clash})=>(!venue||venue===court(x))&&(filter==='All'||(filter==='Conflict'?clash:filter===h.status))&&norm([casePartyTitle(x),caseTitle(x),x.cino,court(x),x.purpose_name].join(' ')).includes(norm(query)));
-   count.textContent=results.length+' / '+n;
+   for(const b of chips.children)b.setAttribute('aria-pressed',String(b.dataset.key===filter));
+   results=rows.filter(({x,h,clash,prepared})=>(!venue||venue===court(x))&&(filter==='All'||(filter==='Conflict'?clash:future?filter===(prepared?'Prepared':'Pending'):filter===h.status))&&norm([casePartyTitle(x),caseTitle(x),x.cino,court(x),x.purpose_name].join(' ')).includes(norm(query)));
+   pdf.disabled=!results.length;count.textContent=results.length+' / '+n;
    list.replaceChildren();
-   for(const row of results)list.append(card(row));
-   if(!results.length)list.append(el('p','cbHint',n?'No matches / नोंद सापडली नाही':'No saved hearings today / आज कोणतीही सुनावणी नोंदलेली नाही.'));
+   for(const row of results)list.append(card(row,future));
+   if(!results.length)list.append(el('p','cbHint',n?'No matches / नोंद सापडली नाही':future?'No saved hearings tomorrow / उद्या सुनावणी नोंदलेली नाही':'No saved hearings today / आज कोणतीही सुनावणी नोंदलेली नाही.'));
   }
   search.oninput=()=>{query=search.value;draw()};select.onchange=()=>{venue=select.value;draw()};draw();
   clearTimeout(clockTimer);
   const fmt=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',timeStyle:'medium'});
   function tick(){
    if(!clock.isConnected||host.hidden||$('caseList').classList.contains('hidden'))return;
-   if(today()!==day)return render();
+   if(today()!==base)return render();
    clock.textContent=fmt.format(new Date())+' IST';clockTimer=setTimeout(tick,1000);
   }
   tick();
  }
- function card({x,h,clash}){
+ function card({x,h,clash,prepared},future){
+  if(future)return planCard(x,h,clash,prepared);
   const c=el('article','cbCard'),top=el('div','cbFlex'),actions=el('div','cbActions');
   top.append(el('strong','',caseTitle(x)),el('b','cbTag cb'+statuses.indexOf(h.status),h.status));
   c.append(top,el('h3','',casePartyTitle(x)),el('div','cbHint',(court(x)||'Court not recorded')+' · '+(h.room||x.court_no||'')+' · '+(representedRoles.find(a=>a[0]===representedRole(x))?.[1]||'')));
@@ -101,6 +132,59 @@ window.AOPBoard=(()=>{
   }
   c.append(actions);return c;
  }
+ function planPatch(data,x,d,time){
+  if(x.date_next_list!==d||!active(x,d)||(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))throw Error('Check hearing date and time.');
+  return {ecourtCases:data.ecourtCases.map(c=>c===x?{...x,boardPlanV1:{day:d,time}}:c)};
+ }
+ function planCard(x,h,clash,prepared){
+  const card=el('article','cbCard'),top=el('div','cbFlex'),row=el('div','cbFlex'),actions=el('div','cbActions');
+  const owner=cloud.permission==='owner',valid=!!id(x);
+  const time=btn(h.time?h.time+' IST':'Set time / वेळ',()=>{
+   const d=day,{field,saveForm}=dialog(x,'Hearing time / उद्याची वेळ');
+   const input=field('Time / वेळ (IST)','time',h.time);
+   saveForm('Save / जतन करा',()=>planPatch(db,x,d,input.value));
+  });
+  time.disabled=!can()||!valid;
+  const badge=btn(prepared?'✓ Prepared':'Pending',()=>section('preparation'),prepared?'cbReady':'cbPending');
+  badge.title='Case Preparation / तयारीची यादी';
+  badge.disabled=!owner||!valid||!window.AOPLegalTools?.showBoardSection;
+  function section(key){
+   if(!owner||!valid)return;
+   navigateOffice('legalWorkspace',key==='docs'?'casefile':key,()=>window.AOPLegalTools.showBoardSection(x,key));
+  }
+  top.append(el('strong','',court(x)||'Court not recorded'),time);
+  row.append(el('h3','',casePartyTitle(x)),badge);
+  card.append(top,row,el('div','cbHint',[caseTitle(x),x.purpose_name].filter(Boolean).join(' · ')));
+  if(clash)card.append(el('div','cbAlert','⚠ Same time · Different court'));
+  if(owner&&valid){
+   const docs=btn('Documents',()=>section('docs'));
+   docs.disabled=!window.AOPLegalTools?.showBoardSection||!window.AOPCaseDocuments?.mount;
+   const file=btn('Case File',()=>window.AOPLegalTools.openFile(x));
+   file.disabled=!window.AOPLegalTools?.openFile;
+   actions.append(file,docs,btn('WhatsApp Reminder',()=>share(x),'cbGreen'));
+   actions.classList.add('cbLinks');card.append(actions);
+  }
+  return card;
+ }
+ async function exportBoard(rows,d,b){
+  if(!rows.length||cloud.permission!=='owner'||d!==following(today()))return;
+  if(navigator.userAgent.includes('AdvProDocumentNative/1')||typeof window.html2pdf!=='function'){
+   window.AOPDialog.alert('Open the board in your browser to download the PDF. / PDF साठी ब्राउझर वापरा.');return;
+  }
+  const sheet=el('div','calendar-pdf-sheet');
+  sheet.append(el('h1','','Advocate Office PRO · Smart Court Board'),el('strong','',caseDateFormat(d)+' · '+rows.length+' hearings'),el('p','','Saved dates and times (IST) · Verify with court'));
+  for(const {x,h,prepared,clash} of rows){
+   const item=el('div','calendar-pdf-row');
+   item.append(el('strong','',[h.time||'Time not set',court(x),clash?'Time conflict':''].filter(Boolean).join(' · ')),el('div','',casePartyTitle(x)),el('div','',[caseTitle(x),x.purpose_name,prepared?'Prepared':'Pending'].filter(Boolean).join(' · ')));
+   sheet.append(item);
+  }
+  b.disabled=true;
+  try{
+   await window.html2pdf().set({margin:10,filename:'Court-Board-'+d+'.pdf',html2canvas:{scale:1.5},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:'.calendar-pdf-row'}}).from(sheet).save();
+  }catch{window.AOPDialog.alert('Could not create PDF. Try filtering by court.')}
+  finally{b.disabled=false}
+ }
+
  function dialog(x,title){
   const dlg=el('dialog','cbDialog'),form=el('form'),head=el('div','case-editor-head cbFlex'),msg=el('div','cbError');
   let busy=false;
@@ -113,12 +197,12 @@ window.AOPBoard=(()=>{
    if(!Array.isArray(type)){if(type!=='textarea')input.type=type;input.value=value;input.maxLength=type==='textarea'?4000:150}
    l.append(input);form.append(l);return input;
   }
-  const original=JSON.stringify(x),opened=day;
+  const original=JSON.stringify(x),opened=day,openedBase=base;
   function saveForm(label,apply){
    const saveButton=el('button','cbMain',label);saveButton.type='submit';form.append(msg,saveButton);
    form.onsubmit=async e=>{
     e.preventDefault();if(busy)return;
-    if(!can()||today()!==opened||!db.ecourtCases.includes(x)||JSON.stringify(x)!==original||!id(x)||db.ecourtCases.filter(y=>id(y)===id(x)).length!==1){
+    if(!can()||today()!==openedBase||day!==opened||!db.ecourtCases.includes(x)||JSON.stringify(x)!==original||!id(x)||db.ecourtCases.filter(y=>id(y)===id(x)).length!==1){
      msg.textContent='Check access, date or case changes. Reopen this board.';return;
     }
     busy=true;close.disabled=saveButton.disabled=true;
@@ -136,12 +220,12 @@ window.AOPBoard=(()=>{
   return {dlg,form,field,saveForm};
  }
  function share(x){
-  const {dlg,form,field}=dialog(x,'WhatsApp preview');
+  const selected=day,at=base;const {dlg,form,field}=dialog(x,'WhatsApp preview');
   const h=state(x,day),index=statuses.indexOf(h.status);
   const text=field('Review before sharing / पाठवण्यापूर्वी तपासा','textarea',
-   ['नमस्कार,',caseTitle(x),court(x),'आजची स्थिती · '+(mr[index]||h.status),x.date_next_list>day?'पुढील तारीख · '+caseDateFormat(x.date_next_list):'पुढील तारीख अद्याप नोंदलेली नाही.',db.settings.name].filter(Boolean).join('\n'));
+   day!==base?['नमस्कार,',caseTitle(x),court(x),'उद्याची सुनावणी · '+caseDateFormat(day),h.time?h.time+' IST':'','कृपया न्यायालयाकडून वेळ व तारीख तपासा.',db.settings.name].filter(Boolean).join('\n'):['नमस्कार,',caseTitle(x),court(x),'आजची स्थिती · '+(mr[index]||h.status),x.date_next_list>day?'पुढील तारीख · '+caseDateFormat(x.date_next_list):'पुढील तारीख अद्याप नोंदलेली नाही.',db.settings.name].filter(Boolean).join('\n'));
   text.rows=7;form.onsubmit=e=>e.preventDefault();
-  form.append(btn('Open WhatsApp / संपर्क निवडा',()=>{if(text.value.trim())location.assign('https://wa.me/?text='+encodeURIComponent(text.value.trim()))},'cbGreen'));dlg.showModal();
+  form.append(btn('Open WhatsApp / संपर्क निवडा',()=>{if(today()!==at||day!==selected){dlg.close();return}if(text.value.trim())location.assign('https://wa.me/?text='+encodeURIComponent(text.value.trim()))},'cbGreen'));dlg.showModal();
  }
  function workspace(data){
   const w=data.legalWorkspaceV1===undefined?{}:data.legalWorkspaceV1;

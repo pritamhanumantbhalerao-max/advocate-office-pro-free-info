@@ -654,7 +654,12 @@ function start(options){
  if(grid)for(const b of grid.querySelectorAll("[data-legal-tool]")){const id=b.dataset.legalTool;if(hasTool(id))b.onclick=()=>choose(id);else b.disabled=true}
  renderView();
 }
-window.AOPLegalTools={openFile(c){fileRef=String(c.cino);choose("casefile")},start,render:renderView,setTool,hasTool,dismissEditor,canLeave,newRecord};
+window.AOPLegalTools={
+ showBoardSection(c,tool){
+  if(window.cloud?.permission!=="owner"||!c?.cino)return;
+  if(tool==="docs"&&active==="casefile"){fileRef=String(c.cino);section="docs";renderView()}
+  if(tool==="preparation"&&active==="preparation"){selectedPrep=String(c.cino);renderView()}
+ },openFile(c){fileRef=String(c.cino);choose("casefile")},start,render:renderView,setTool,hasTool,dismissEditor,canLeave,newRecord};
 })();
 
 

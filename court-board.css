@@ -71,3 +71,16 @@
  }
  #caseList .case-calendar-tabs button.btn:focus-visible {outline:3px solid #2866ac;outline-offset:2px}
 }
+#courtBoard .cbDays{display:grid;grid-template-columns:1fr 1fr;border:1px solid #dae3ed;border-radius:12px;overflow:hidden;margin:15px 0 10px}
+#courtBoard .cbDays button{border:0;border-radius:0;color:#fff;background:transparent;font-size:clamp(12px,2vw,16px);line-height:1.45;font-weight:750;transition:box-shadow .2s}
+#courtBoard .cbDays button[aria-pressed=true]{background:linear-gradient(110deg,#fff0be,#edc16c);color:#071d39}
+#courtBoard .cbDays button:is(:hover,:focus-visible){box-shadow:inset 0 0 0 2px #dea936}
+#courtBoard .cbTomorrow{grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 0;border:0}
+#courtBoard .cbReady{color:#14552f;background:#dcf6df;border-color:#a7d6ad}
+#courtBoard .cbPending{color:#664004;background:#fff0cf;border-color:#edd196}
+#courtBoard .cbLinks{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#courtBoard .cbLinks button{font-size:clamp(11px,1.4vw,13px);padding:6px 2px;line-height:1.25}
+#courtBoard .cbLinks .cbGreen{overflow-wrap:normal}
+#courtBoard .cbDays button:focus-visible{outline-offset:-4px}
+@media(prefers-reduced-motion:no-preference){#courtBoard .cbDays button[aria-pressed=true]{animation:cbSelect .22s ease-out}@keyframes cbSelect{from{box-shadow:inset 0 -5px #b88129}}}
+@media(max-width:350px){#courtBoard .cbLinks{grid-template-columns:1fr 1fr}#courtBoard .cbLinks .cbGreen{grid-column:1/-1}}
