@@ -130,7 +130,7 @@ function offlinePanel(host,c){
  panel.append(E("summary","","Offline access / ऑफलाइन प्रत"),E("p","legal-muted","Personal devices only. One encrypted, read-only copy per browser, shared across logins. No password recovery. Optional refresh stops when you leave or hide this panel. Save again to restart."),label,option,btn,link,msg);host.append(panel)
 }
 function caseFinance(host){
- host.append(heading("Case profit & loss / जमा खर्च","Select this case’s invoices and direct costs for a cash basis report. Save links to remember your selection. Each item can belong to one case. Edit saved links here to update the original invoice or wallet. Uncheck and save to unlink. Transfers, contributions and separate receipts are excluded to prevent double counting."));
+ host.append(heading("Case profit & loss / जमा खर्च","Edit these totals for this case only. Wallet and invoices stay unchanged. / हे बदल फक्त या केसपुरते आहेत."));
  const summary=E("div","legal-record"),list=E("div","legal-record-list"),selected=[];
  const ref=fileRef.toUpperCase(),data=ctx.getData(),links=rows("financeLinks");
  const saved=new Map(),counts=new Map();
@@ -170,13 +170,87 @@ function caseFinance(host){
   finally{save.disabled=false}
  },"gold");
  const initial=root().financeLinks,linked=E("div","legal-record-list");
- host.append(summary,save,feedback,linked,E("p","legal-muted","Other entries · Select and save to edit here / नोंद निवडा आणि आधी जतन करा"),list);
+ const fields=[["received","Received","जमा"],["due","Outstanding","बाकी"],["cost","Direct expenses","थेट खर्च"],["net","Net income","निव्वळ उत्पन्न"]];
+ const records=rows("caseFiguresV1"),manual=records.find(x=>x.id===ref)||{};
+ if(records.filter(x=>x.id===ref).length>1||fields.some(([key])=>manual[key]!==undefined&&(!Number.isSafeInteger(manual[key])||(key!=="net"&&manual[key]<0))))throw Error("Check saved case figures.");
  const amount=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);
+ const owner=()=>window.cloud?.permission==="owner"&&ctx.canWrite&&ctx.canSave();
+ const changed=()=>selected.some(r=>r.box.checked!==(saved.get(r.key)===ref&&!r.box.disabled));
+ const fingerprint=()=>JSON.stringify([root().caseFiguresV1,root().financeLinks,data.invoices.map(x=>[x.id,x.received,x.due]),data.officeExpenses.map(x=>[x.p3ExpenseId,x.amount])]);
+ const snapshot=fingerprint();
+ const current=()=>owner()&&ctx.getData()===data&&fileRef.toUpperCase()===ref&&cases().filter(x=>String(x.cino).toUpperCase()===ref).length===1&&snapshot===fingerprint()&&!changed();
+ const manage=E("details","legal-record case-link-manager"),caption=E("summary","","Manage invoice & expense links / जोडलेल्या नोंदी");
+ manage.append(caption,E("p","legal-muted","Linking affects automatic totals. Editing a linked record changes the original invoice or expense."),save,linked,list);
+ host.append(summary,feedback,manage);
+ function figures(values){
+  const base={received:0,due:0,cost:0};
+  for(const r of selected)if(r.box.checked){base.received+=r.paid;base.due+=r.due;base.cost+=r.cost}
+  const totals={received:values.received??base.received,due:values.due??base.due,cost:values.cost??base.cost};
+  base.net=totals.received-totals.cost;totals.net=base.net+(values.net??0);
+  return {base,totals}
+ }
  function refresh(){
-  let paid=0,due=0,cost=0;
-  for(const r of selected)if(r.box.checked){paid+=r.paid;due+=r.due;cost+=r.cost}
+  const {base,totals}=figures(manual);
   summary.replaceChildren();
-  for(const [label,total] of [["Received",paid],["Outstanding",due],["Direct expenses",cost],["Net cash income",paid-cost]])summary.append(E("p","",label+" · "+amount(total)));
+  for(const [key,label,mr] of fields){
+   const row=E("div","case-figure"),info=E("div");
+   info.append(E("span","",label+" / "+mr),E("strong","",amount(totals[key])));
+   if(manual[key]!==undefined)info.append(E("small","legal-muted",key==="net"?"Adjustment / समायोजन "+amount(manual.net):"Manual / स्वतः भरलेली · Linked "+amount(base[key])));
+   row.append(info);
+   if(owner()){
+    const edit=B("Edit / बदला",()=>openAmount(key,label,totals[key],base[key]));
+    edit.setAttribute("aria-label","Edit "+label+" / "+mr+" बदला");
+    edit.dataset.figure=key;edit.disabled=changed();row.append(edit)
+   }
+   summary.append(row)
+  }
+  summary.append(E("small","legal-muted",changed()?"Save links or undo selection changes before editing.":"Net income = Received − Direct expenses"+(manual.net?" + Adjustment":"")));
+ }
+ function openAmount(key,label,total,base){
+  if(editor){editor.scrollIntoView({block:"nearest"});return}
+  if(busy||!current()){feedback.textContent="Reopen the case to see current figures.";return}
+  const form=E("form","legal-record case-amount-editor"),field=E("label","legal-field",label+" (₹)"),value=E("input"),note=E("p","legal-muted"),actions=E("div","legal-actions");
+  value.type="number";value.name="caseAmount";value.step="0.01";value.required=true;value.value=(total/100).toFixed(2);
+  if(key!=="net")value.min="0";
+  field.append(value);note.setAttribute("role","status");editor=form;
+  form.append(field,E("small","legal-muted",key==="net"?"A negative value means a loss. The difference is saved as a case adjustment.":"Manual total replaces the linked figure until you restore automatic calculation."),note,actions);
+  const submit=E("button","btn gold","Save / जतन करा");submit.type="submit";actions.append(submit);
+  if(manual[key]!==undefined)actions.append(B("Use automatic / आपोआप मोजा",()=>apply(true)));
+  actions.append(B("Cancel / रद्द करा",()=>{if(!busy){editor=null;form.remove()}}));
+  summary.prepend(form);form.scrollIntoView({block:"nearest"});value.focus();value.select?.();
+  form.onsubmit=e=>{e.preventDefault();return apply(false)};
+  async function apply(reset){
+   if(busy||editor!==form||submit.disabled)return;
+   const raw=value.value.trim(),n=reset?base:Math.round(Number(raw)*100);
+   if((!reset&&!/^-?\d{1,10}(?:\.\d{1,2})?$/.test(raw))||!Number.isSafeInteger(n)||(key!=="net"&&n<0)){
+    note.textContent="Enter a valid rupee amount with up to two decimals. / योग्य रक्कम भरा.";return
+   }
+   if(!reset&&n===total){note.textContent="No changes. / बदल नाही.";return}
+   const next={...manual,id:ref};
+   if(reset||(key==="net"&&n===base))delete next[key];else next[key]=key==="net"?n-base:n;
+   const projected=figures(next).totals;
+   if(!Object.values(projected).every(Number.isSafeInteger)){note.textContent="Check the linked amounts.";return}
+   submit.disabled=true;
+   try{
+    const detail=ref+"\n"+label+" · "+amount(total)+" → "+amount(n)+"\nNet income · "+amount(projected.net)+(key==="net"?"\nAdjustment · "+amount(next.net||0):"")+"\nSave only for this case? / फक्त या केससाठी जतन करायचे?";
+    if(!await window.AOPDialog.confirm(detail))return;
+    if(busy||editor!==form||!form.isConnected||!current()){note.textContent="Office data or access changed. Reopen the case.";return}
+    const before=data.legalWorkspaceV1;
+    const remaining=records.filter(r=>r.id!==ref);
+    if(fields.some(([k])=>next[k]!==undefined))remaining.push({...next,updatedAt:new Date().toISOString()});
+    busy=true;
+    try{
+     data.legalWorkspaceV1={...before,caseFiguresV1:remaining};
+     if(!await ctx.persist())throw Error("Save failed");
+    }catch{
+     if(data.legalWorkspaceV1?.caseFiguresV1===remaining){
+      if(before===undefined)delete data.legalWorkspaceV1;else data.legalWorkspaceV1=before
+     }
+     note.textContent="Save failed. Check sync before retrying. / जतन झाले नाही.";return
+    }finally{busy=false}
+    if(editor===form&&form.isConnected&&fileRef.toUpperCase()===ref){renderView();message("Case figures saved. / केसचा हिशोब जतन केला.")}
+   }finally{submit.disabled=false}
+  }
  }
  function openEdit(row,x,kind,box,original){
   if(editor){editor.scrollIntoView({block:"nearest"});return}
@@ -253,7 +327,8 @@ function caseFinance(host){
  const missing=[...saved].filter(([k,id])=>id===ref&&counts.get(k)!==1).length;
  if(missing)feedback.textContent=missing+" missing or ambiguous links excluded. Review before saving.";
  if(!linked.children.length)linked.hidden=true;
- if(!list.children.length)appendEmpty(list,selected.length?"All entries linked.":"No invoices or expenses.");refresh();
+ if(!selected.length&&!missing)manage.hidden=true;
+ refresh();
 }
 
 function fileView(host){

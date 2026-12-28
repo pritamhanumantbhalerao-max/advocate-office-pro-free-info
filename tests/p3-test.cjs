@@ -20,7 +20,7 @@ for(const name of ['case-search','legal-tools'])require('./'+root+name+'.js');
 const a={cino:"MHTE000000000001",petparty_name:"अजय",resparty_name:"John",date_next_list:"2027-01-08",establishment_name:"Test Court"},b={cino:"MHTE000000000002"};
 const db={ecourtCases:[a,b],settings:{name:"Test"},clients:[],invoices:[{id:'inv1',number:'B1',total:50000,received:35000,due:15000}],officeExpenses:[{amount:7500,description:'Courier',date:'2026-12-27',account:'Cash'}],legalWorkspaceV1:{evidence:[{id:"other",title:"Other File",caseRef:b.cino}]}};
 const api=AOPLegalTools;
-let saves=0;
+let saves=0,failSave=false;
 // Exercise the shipped save path with a local queue. No network or real receipts.
 const core=fs.readFileSync(require.resolve("../office-core.js"),"utf8");
 const part=(a,b)=>{const i=core.indexOf(a),j=core.indexOf(b,i);assert(i>=0&&j>i);return core.slice(i,j)};
@@ -35,7 +35,7 @@ const saveCaseFinance=new Function("db","save",`
  ${part("async function saveCaseFinance(","async function recordPayment(")}
  return saveCaseFinance;
 `)(db,()=>writes++);
-api.start({saveCaseFinance,getData:()=>db,canWrite:true,canSave:()=>true,today:()=>"2026-12-27",persist:async()=>!!++saves,navigateTool:api.setTool});
+api.start({saveCaseFinance,getData:()=>db,canWrite:true,canSave:()=>true,today:()=>"2026-12-27",persist:async()=>!failSave&&!!++saves,navigateTool:api.setTool});
 const click=async t=>{const btn=h.all().find(x=>x.tag==='button'&&x.textContent.startsWith(t));assert(btn,t);await btn.onclick()};
 const txt=()=>h.all().map(x=>x.textContent).join(' ');
 const field=k=>byId('legalEdit-'+k);
@@ -87,6 +87,27 @@ async function add(tab,values={},valid=true){
  api.openFile(a);await click("Profit & loss");boxes().forEach(x=>x.checked=false);
  cloud.permission="reader";await click("Save case links");assert.equal(saves,10);
  cloud.permission="owner";await click("Save case links");assert.equal(db.legalWorkspaceV1.financeLinks.length,0);
+ // Direct case-only totals, including cases with no linked invoices or expenses.
+ api.openFile(a);await click("Profit & loss");
+ const direct=async(k,v)=>{const edit=h.all().find(x=>x.dataset.figure===k);assert(edit&&!edit.disabled,k);edit.onclick();input("caseAmount").value=v;await submit()};
+ const amounts=()=>db.legalWorkspaceV1.caseFiguresV1;
+ const originalLedger=JSON.stringify([db.invoices,db.officeExpenses]);
+ assert(!txt().includes("Other entries"));assert.equal(h.all().filter(x=>x.dataset.figure).length,4);
+ await direct("received","1234.56");assert.equal(amounts()[0].received,123456);
+ await direct("due","600");await direct("cost","250.10");assert(txt().includes("984.46"));
+ await direct("net","-15.54");assert.equal(amounts()[0].net,-100000);
+ assert(txt().includes("Adjustment"));assert(txt().includes("-₹15.54"));
+ api.openFile(b);await click("Profit & loss");assert(!txt().includes("1,234.56"));
+ await direct("due","-1");assert.equal(amounts().length,1);await click("Cancel");
+ api.openFile(a);await click("Profit & loss");assert(txt().includes("-₹15.54"));
+ h.all().find(x=>x.dataset.figure==="net").onclick();await click("Use automatic");assert.equal(amounts()[0].net,undefined);assert(txt().includes("984.46"));
+ await direct("received","1.005");assert.equal(amounts()[0].received,123456);await click("Cancel");
+ api.openFile(a);await click("Profit & loss");AOPDialog.confirm=async()=>false;
+ await direct("due","125");assert.equal(amounts()[0].due,60000);
+ AOPDialog.confirm=async()=>{cloud.permission="reader";return true};await submit();assert.equal(amounts()[0].due,60000);
+ cloud.permission="owner";AOPDialog.confirm=async()=>true;failSave=true;await submit();assert.equal(amounts()[0].due,60000);
+ failSave=false;await submit();assert.equal(amounts()[0].due,12500);
+ assert.equal(JSON.stringify([db.invoices,db.officeExpenses]),originalLedger);assert.equal(writes,3);
  api.openFile(b);assert(!txt().includes("sample"));await click("Evidence Register");assert(txt().includes("Other File"));
  api.setTool("conflicts");const q=h.all().find(x=>x.type==='search');q.value='अजय';q.oninput();assert(txt().includes("Petitioner"));
  assert.equal(api.hasTool("portal"),false);
