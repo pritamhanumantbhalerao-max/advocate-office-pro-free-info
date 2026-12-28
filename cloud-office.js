@@ -3,7 +3,7 @@
  const supabase=window.officeSupabase, notice=document.getElementById('loadingNotice');
  try{
   const {data:auth,error:authError}=await supabase.auth.getUser();
-  if(authError||!auth.user||!(await window.verifiedSession())){location.replace('/login.html');return;}
+  if(authError||!auth.user||!(await window.verifiedSession())){location.replace(navigator.userAgent.includes('AdvProDocumentNative/1')?'/login.html?mode=reauth':'/login.html');return;}
   const user=auth.user, uid=user.id;
   // Old verified users retain their records and can choose a username without another OTP.
   window.usernameStatus().then(s=>{const link=document.getElementById('usernameSetup');if(link)link.hidden=!!s.username;}).catch(()=>{});

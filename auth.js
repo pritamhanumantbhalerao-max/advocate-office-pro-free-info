@@ -60,7 +60,28 @@ if($("authForm")){
   e.preventDefault();if(busy)return;setBusy(true);msg("legacyMessage","Verifying old account…");try{const d=await call({action:"legacy",email:$("legacyEmail").value.trim(),password:$("legacyPassword").value});$("legacyPassword").value="";if(!await establish(d))throw Error("Could not verify the old account.");$("legacyDetails").open=false;setBusy(false);setMode("convert");}catch(err){msg("legacyMessage",err.message||"Unable to verify old account.",true);}finally{setBusy(false);}
  });
  setMode(new URLSearchParams(location.search).get("mode")==="signup"?"signup":"login");setBusy(true);
- (async()=>{try{if(await verifiedSession()){const status=await window.usernameStatus();setBusy(false);if(status.username){location.replace("/office.html");return;}setMode("convert");}}catch{msg("message","Could not check the saved session. You can sign in again.",true);}finally{setBusy(false);}})();
+ (async()=>{
+  const finish=window.endOfficeResume;
+  let timer,opening=false;
+  try{
+   if(new URLSearchParams(location.search).get("mode")==="reauth")return;
+   const check=async()=>await verifiedSession()?await window.usernameStatus():null;
+   const status=finish?await Promise.race([check(),new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(Error("Session check timed out")),12000);
+   })]):await check();
+   if(status?.username){
+    location.replace("/office.html");
+    opening=true;
+    return;
+   }
+   if(status){setBusy(false);setMode("convert");}
+  }catch{msg("message","Could not check the saved session. You can sign in again.",true);}
+  finally{
+   clearTimeout(timer);
+   setBusy(false);
+   if(!opening)finish?.();
+  }
+ })();
  if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 }
 if($("callbackMessage")){history.replaceState(null,"","/phone-callback.html");msg("callbackMessage","Sign-in has changed. Return to the username and password login page.",true);}
