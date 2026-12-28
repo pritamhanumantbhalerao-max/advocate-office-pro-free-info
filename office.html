@@ -423,18 +423,11 @@ body[data-theme=dark] #dashboard .tone-violet .home-legal-icon{background:#3c2c5
 #welcomeBar .wb-name{min-width:0;padding-left:14px;border-left:3px solid #edc574;color:#f2d18a;font-size:13px;line-height:1.4;animation:wbSlide .65s ease both}
 #welcomeBar #dashOfficeName{font-size:clamp(17px,2.15vw,23px);line-height:1.3;margin:2px 0 0;color:white;letter-spacing:-.35px;overflow-wrap:anywhere;animation:wbSlide .7s .1s ease both}
 #welcomeBar #dashOfficeName:after{display:none}
-#welcomeBar .wb-info,#welcomeBar .wb-date,#welcomeBar .wb-clock{display:flex;align-items:center;gap:8px;white-space:nowrap}
-#welcomeBar .wb-info{gap:16px;flex-wrap:wrap;flex-shrink:0;max-width:100%;color:#e1e8f3;font-size:13px}
-#welcomeBar .wb-clock{padding:7px 12px;border:1px solid #dab66b66;border-radius:9px;background:#ffffff09;color:#efce85;font-size:11px;font-weight:600;transition:background .3s}
-#welcomeBar .wb-clock:hover{background:#dcb76b20}
-#welcomeBar .wb-clock:before{content:"";width:7px;height:7px;border-radius:50%;background:#f6d38a;animation:wbPulse 2s infinite}
-#wbTime{font-size:18px;font-variant-numeric:tabular-nums;color:white;letter-spacing:.6px}
 @keyframes wbSlide{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
 @keyframes wbShine{0%,10%{transform:translateX(-110%)}48%,100%{transform:translateX(110%)}}
-@keyframes wbPulse{from{box-shadow:0 0 0 0 #f6d38a60}70%,to{box-shadow:0 0 0 6px #f6d38a00}}
-@media(max-width:1000px){#welcomeBar{padding:12px 14px;gap:10px;flex-direction:column;align-items:stretch}#welcomeBar .wb-info{border-top:1px solid #ffffff20;padding-top:8px;justify-content:space-between;gap:6px;font-size:12px}#welcomeBar .wb-clock{padding:4px 7px;gap:5px}#wbTime{font-size:15px}}
-@media(max-width:380px){#welcomeBar{padding:10px}#welcomeBar .wb-date{gap:4px;font-size:11px}#wbTime{font-size:14px}}
-@media(prefers-reduced-motion:reduce){#welcomeBar *,#welcomeBar:before,#welcomeBar .wb-clock:before{animation:none!important;transition:none!important}}
+@media(max-width:1000px){#welcomeBar{padding:12px 14px;gap:10px;flex-direction:column;align-items:stretch}}
+@media(max-width:380px){#welcomeBar{padding:10px}}
+@media(prefers-reduced-motion:reduce){#welcomeBar *,#welcomeBar:before{animation:none!important;transition:none!important}}
 </style><style media="screen and (prefers-reduced-motion:no-preference)">
 #dashboard .smart-overview,#wallet .wallet-hero{position:relative;isolation:isolate;overflow:hidden;overflow:clip}
 #wallet .wallet-hero-top{position:relative;isolation:isolate}
@@ -545,34 +538,7 @@ body.locked #officeLoading.court-entry,body #officeLoading.court-entry.present{d
 <section id="dashboard" class="page"><div id="dashboardV4">
 <section id="welcomeBar" aria-labelledby="dashOfficeName">
  <div class="wb-name"><span>Welcome back,</span><h2 id="dashOfficeName">Advocate Office PRO</h2></div>
- <div class="wb-info">
-  <span class="wb-date"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#edcb83" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18M7 14h2M12 14h2M7 17h2M12 17h2"/></svg><time id="wbDate"></time></span>
-  <span class="wb-clock" title="Indian Standard Time"><time id="wbTime"></time><span id="wbPeriod"></span></span>
- </div>
 </section>
-<script>
-(()=>{
- const zone={timeZone:'Asia/Kolkata'};
- const date=new Intl.DateTimeFormat('en-GB',{...zone,weekday:'short',day:'2-digit',month:'short',year:'numeric'});
- const clock=new Intl.DateTimeFormat('en-US',{...zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
- const bar=document.getElementById('welcomeBar');
- const fields=['wbDate','wbTime','wbPeriod'].map(id=>document.getElementById(id));
- let timer, visible=true;
- function tick(){
-  clearTimeout(timer);
-  if(document.hidden||!visible)return;
-  const now=new Date(), parts={};
-  for(const p of clock.formatToParts(now))parts[p.type]=p.value;
-  [date.format(now),[parts.hour,parts.minute,parts.second].join(':'),parts.dayPeriod].forEach((v,i)=>{
-   if(fields[i].textContent!==v)fields[i].textContent=v;
-  });
-  timer=setTimeout(tick,1010-Date.now()%1000);
- }
- tick();
- document.addEventListener('visibilitychange',tick);
- if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;tick()}).observe(bar);
-})();
-</script>
 <div hidden style="display:none">
  <div class="aop-profile-identity">
   <div class="aop-profile-avatar" aria-hidden="true"><img id="officePhoto" class="office-profile" alt="" hidden><span id="dashProfileInitials">AP</span></div>
