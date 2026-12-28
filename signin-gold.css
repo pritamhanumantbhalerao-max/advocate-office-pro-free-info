@@ -49,3 +49,39 @@
 }
 @media(prefers-reduced-motion:reduce){.auth-brand svg.lp-emblem,.auth-brand .lp-sky,.auth-brand .lp-tide{display:none}}
 @media(forced-colors:active),print{body.auth-page .auth-brand h1{background:none;color:inherit}}
+
+/* Full-screen backdrop and a lighter, stationary reading surface. */
+.gold-scene{display:none}
+@media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none){
+ body.auth-page{isolation:isolate;background:#081d38}
+ body.auth-page .login-card{border-color:#e4bd72;box-shadow:0 18px 54px #01091677,0 0 26px #ffd58326}
+ .gold-scene{display:block;inset:0;isolation:isolate;z-index:-1;overflow:hidden;pointer-events:none;contain:strict}
+ .gold-horizon{position:fixed;background:radial-gradient(ellipse at 12% 20%,#21507a,transparent 52%),linear-gradient(125deg,#04132b,#0a2647 64%,#153e64)}
+ .gold-scene::before{content:"";position:absolute;inset:-20%;background:radial-gradient(ellipse at 22% 63%,#479ce952,transparent 32%),radial-gradient(ellipse at 76% 28%,#efb74433,transparent 33%);animation:goldDrift 7s ease-in-out infinite alternate}
+ @keyframes goldDrift{from{transform:translate3d(-12%,-9%,0)}to{transform:translate3d(14%,11%,0)}}
+ .gold-scene .lp-tide{width:148%;height:42%;opacity:.62;animation:lpSurf 4.8s ease-in-out infinite alternate}
+ .gold-scene .lp-back{display:block;top:1%;bottom:auto;color:#8bc8ff;opacity:.43;scale:1 -1;animation:lpSurf 5.7s ease-in-out infinite alternate-reverse}
+ .gold-scene .lp-sky{opacity:.82}
+ .auth-page .login-form-pane{position:relative;isolation:isolate;background:#fffdf9}
+ .gold-paper{position:absolute;background:linear-gradient(130deg,#fff3da,#fffcf6,#f0f7ff,#fff,#fff1d4) 0 0/230% 200%;animation:goldWash 8s ease-in-out infinite alternate}
+ @keyframes goldWash{to{background-position:100% 100%}}
+ .gold-paper::before{opacity:.26}
+ .gold-paper .lp-sky{color:#b57912;opacity:.5}
+ .gold-paper .lp-tide{height:26%;opacity:.55;color:#be8520;bottom:0;mask-image:linear-gradient(90deg,#000,#0003 36%,#0003 65%,#000)}
+ .gold-paper .lp-back{color:#447cb3;top:-6%;height:23%;opacity:.42}
+ .gold-paper .lp-comet{stroke:#c58c25}
+ .auth-page .aop-subscription-card{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(110deg,#071b38,#1e4972,#10243d) 0 0/220% 100%;animation:goldWash 4s ease-in-out infinite alternate}
+ .auth-page .aop-subscription-card::after{content:"";position:absolute;pointer-events:none;inset:0 auto 0 0;width:32%;z-index:-1;background:linear-gradient(95deg,transparent,#ffdf932e,transparent);animation:lpSweep 4.5s -2s ease-in-out infinite}
+ .auth-page .auth-footer{position:relative}
+ .auth-page .auth-footer::before{content:"";position:absolute;top:0;left:0;width:100%;height:2px;pointer-events:none;background:linear-gradient(90deg,transparent 30%,#bf8420 50%,transparent 70%) 0 center/200% 100%;animation:lpGold 4s linear infinite}
+ .auth-page .auth-form input:not([type=checkbox]){background:#fff;transition:border-color .2s,box-shadow .2s}
+ .auth-page .auth-form input:not([type=checkbox]):focus{border-color:#97670f;box-shadow:0 0 0 4px #e7b8493d}
+ @supports(background-clip:text){
+  body.auth-page .login-card #formTitle{background:linear-gradient(100deg,#102844 30%,#885709 48%,#102844 65%) 0 center/200% 100%;background-clip:text;color:transparent;animation:lpGold 5s linear infinite}
+ }
+ @media(max-width:720px){
+  .gold-horizon svg{display:none}
+  .gold-paper .lp-tide{height:21%}
+  .gold-paper .lp-back{top:-4%}
+ }
+}

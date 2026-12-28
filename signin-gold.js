@@ -31,4 +31,17 @@
   dot.setAttribute('cx',(i*347+47)%1200);dot.setAttribute('cy',(i*193+25)%600);
   dot.setAttribute('r',.65+i%4*.32);dot.setAttribute('fill','currentColor');dot.style.setProperty('--phase',-(i%17)*.32+'s');sky.append(dot);
  }
+ // These decorative layers never receive input or alter form fields.
+ function decorate(host,kind,count){
+  if(!host)return;
+  const layer=document.createElement('div');
+  layer.className='gold-scene '+kind;
+  layer.setAttribute('aria-hidden','true');
+  const stars=sky.cloneNode(false);
+  for(let i=0;i<count;i++)stars.append(sky.children[i].cloneNode(true));
+  layer.append(stars, waves.cloneNode(true), back.cloneNode(true));
+  host.prepend(layer);
+ }
+ decorate(document.body,'gold-horizon',48);
+ decorate(document.querySelector('.login-form-pane'),'gold-paper',22);
 })();
