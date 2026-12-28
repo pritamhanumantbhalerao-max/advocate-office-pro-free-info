@@ -39,7 +39,7 @@ window.AOPBoard=(()=>{
   const rows=rowsFor(db.ecourtCases,day),n=rows.length;
   const finished=rows.filter(r=>done(r.h.status)).length;
   const hero=el('div','cbHero'),top=el('div','cbFlex'),heading=el('div');
-  heading.append(el('h2','','⚖ Smart Court Board'),el('small','','आजचे न्यायालयीन कामकाज'));
+  heading.append(el('h2','','⚖ Smart Court Board'),el('small','','Today’s Cases / आजची प्रकरणे'));
   const clock=el('strong'),date=el('div','cbDate');date.append(el('span','',caseDateFormat(day)),clock);
   top.append(heading,date);hero.append(top);
   const stats=el('div','cbStats'),chips=el('div','cbChips'),list=el('div','cbList'),count=el('span');
