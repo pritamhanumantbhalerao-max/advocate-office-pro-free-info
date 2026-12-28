@@ -19,7 +19,7 @@ async function verifiedSession(){
 }
 window.verifiedSession=verifiedSession;
 window.usernameStatus=async()=>{const s=await supabase.auth.getSession();if(!s.data.session)throw Error("Sign in again.");return call({action:"status"},s.data.session.access_token);};
-if($("authForm")){
+if($("authForm")&&!window.officeResumePending){
  let mode="login",busy=false;const rememberedKey="advpro-remembered-username-v1",remember=$("v6RememberUsername"),rememberWrap=$("v6RememberWrap");
  if(remember){try{const value=localStorage.getItem(rememberedKey);if(value&&/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(value)){remember.checked=true;$("username").value=value}}catch{}remember.addEventListener("change",()=>{if(!remember.checked){try{localStorage.removeItem(rememberedKey)}catch{}}});}
  const ui=(id,t)=>{const el=$(id);delete el.dataset.aopUi;delete el.dataset.aopRendered;el.textContent=t;window.AOPL10n?.mark(el,t);};
