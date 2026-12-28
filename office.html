@@ -437,16 +437,15 @@ body[data-theme=dark] #dashboard .tone-violet .home-legal-icon{background:#3c2c5
 @media(prefers-reduced-motion:reduce){#welcomeBar *,#welcomeBar:before,#welcomeBar .wb-clock:before{animation:none!important;transition:none!important}}
 </style><style media="screen and (prefers-reduced-motion:no-preference)">
 #dashboard .smart-overview,#wallet .wallet-hero{position:relative;isolation:isolate;overflow:hidden;overflow:clip}
-#dashboard .smart-overview::before,#wallet .wallet-hero::before{
- content:"";position:absolute;inset:0;pointer-events:none;
- background:linear-gradient(110deg,transparent 32%,#ffe3a309 42%,#ffe3a322 50%,transparent 65%);
- animation:wbShine 8s ease-in-out infinite;
-}
+#wallet .wallet-hero-top{position:relative;isolation:isolate}
+#wallet .wallet-hero:has(.office-backdrop)::after{content:none}
+body canvas.office-backdrop{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+#wallet .wallet-hero-top canvas.office-backdrop{height:116%}
 @keyframes aopFigureIn{from{translate:0 6px;opacity:.6}to{translate:0 0;opacity:1}}
 #dashboard .smart-metric-copy strong,#wallet #walletClosing{display:block;animation:aopFigureIn .52s ease-out backwards}
 #dashboard .smart-metric:nth-child(2) strong{animation-delay:90ms}
 #dashboard .smart-metric:nth-child(3) strong{animation-delay:180ms}
-</style></head>
+</style><style>canvas.office-backdrop{display:none}</style></head>
 <body class="locked" data-theme="light" data-aop-lang-scope="office"><div id="officeLoading" role="status"><img src="/icon-192.png" width="80" height="80" alt=""><h2>Advocate Office PRO</h2><p id="loadingNotice">Opening your secure office…</p><div id="loadingActions" hidden><a href="/office.html">Retry <span data-aop-l10n="retry" class="aop-secondary aop-slash" lang="mr" dir="ltr">पुन्हा प्रयत्न</span></a> · <a href="/login.html">Sign in <span data-aop-l10n="signIn" class="aop-secondary aop-slash" lang="mr" dir="ltr">साइन इन</span></a></div></div>
 <header class="aop-office-header"><div class="brand"><div class="brand-left"><div class="adv-logo" aria-label="Advocate logo">
 <svg viewBox="0 0 100 100" role="img" xmlns="http://www.w3.org/2000/svg">
@@ -584,6 +583,87 @@ document.getElementById('royalTools').addEventListener('click',()=>{
   grid.closest('section').scrollIntoView({block:'start'});
  });
 });
+</script><script id="office-backdrops">
+(()=>{
+ // Decorative only. No ledger or account data is read.
+ if(!window.IntersectionObserver||!window.ResizeObserver)return;
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const dots=Array.from({length:48},()=>[Math.random(),Math.random(),.35+Math.random()*1.45,.008+Math.random()*.024]);
+ function paint(g,type,w,h,t){
+  g.clearRect(0,0,w,h);
+  g.fillStyle='#ffdb8b';
+  if(type===0){
+   g.shadowColor='#f6c668';g.shadowBlur=5;
+   for(const [x,y,r,v] of dots){
+    g.globalAlpha=.39+.27*Math.sin(t*1.4+x*23);
+    g.beginPath();g.arc(((x+t*v)%1)*w,y*h+7*Math.sin(t+y*26),r,0,Math.PI*2);g.fill();
+   }
+   g.globalAlpha=1;g.shadowBlur=0;
+  }else if(type===1){
+   g.strokeStyle='rgba(246,201,112,.18)';g.lineWidth=.85;
+   for(let k=0;k<16;k++){
+    g.beginPath();
+    for(let j=0;j<=96;j++){
+     const f=j/96;
+     g.lineTo(w*f,h*(.68+.17*Math.sin(6.4*f+.82*t+k*.09)+.10*Math.cos(3*f-.65*t)+.014*k));
+    }
+    g.stroke();
+   }
+  }else{
+   const left=w*.4,step=w*.6/18;
+   const fade=g.createLinearGradient(0,0,0,h);
+   fade.addColorStop(0,'#f2c76a58');fade.addColorStop(1,'#f2c76a04');
+   g.fillStyle=fade;g.beginPath();
+   const y=j=>h*(.82-j*.029+.061*Math.sin(j*1.9+t*.7)+.04*Math.cos(j*.7+t));
+   for(let j=0;j<=18;j++){
+    const x=left+j*step;
+    g.fillRect(x,h,step*.64,-h*(.13+j*.023+.055*Math.sin(t*1.4+j*.8)));
+    g.lineTo(x,y(j));
+   }
+   g.strokeStyle='rgba(240,198,113,.58)';g.lineWidth=1.6;g.stroke();
+   const n=t*2.4%18,i=Math.floor(n);
+   g.fillStyle='#ffe3a0';g.shadowBlur=9;g.shadowColor='#fcc254';
+   g.beginPath();g.arc(left+n*step,y(i)+(n-i)*(y(i+1)-y(i)),3,0,Math.PI*2);g.fill();g.shadowBlur=0;
+  }
+ }
+ const visible=new Set(),layers=new Map();
+ let frame=0,last=-100;
+ function loop(ms){
+  if(ms-last>=40){
+   last=ms;
+   for(const el of visible){
+    const {ctx,type,w,h}=layers.get(el);
+    if(w&&h)paint(ctx,type,w,h,ms/1000);
+   }
+  }
+  frame=requestAnimationFrame(loop);
+ }
+ function sync(){
+  cancelAnimationFrame(frame);
+  if(!motion.matches&&!document.hidden&&visible.size)frame=requestAnimationFrame(loop);
+ }
+ const observer=new IntersectionObserver(entries=>{
+  for(const e of entries)e.isIntersecting?visible.add(e.target):visible.delete(e.target);
+  sync();
+ });
+ const resize=new ResizeObserver(entries=>{
+  for(const {target:el,contentRect:{width:w,height:h}} of entries){
+   const layer=layers.get(el),d=Math.min(devicePixelRatio||1,1.5);
+   el.width=Math.round(w*d);el.height=Math.round(h*d);
+   layer.w=w;layer.h=h;layer.ctx.setTransform(d,0,0,d,0,0);
+  }
+ });
+ ['#welcomeBar','#dashboard .smart-overview','#wallet .wallet-hero-top'].forEach((selector,type)=>{
+  const host=document.querySelector(selector);
+  if(!host)return;
+  const el=document.createElement('canvas'),ctx=el.getContext('2d');
+  if(!ctx)return;
+  el.className='office-backdrop';el.setAttribute('aria-hidden','true');
+  layers.set(el,{type,ctx});host.append(el);resize.observe(el);observer.observe(el);
+ });
+ document.addEventListener('visibilitychange',sync);
+ motion.addListener(sync);
+})();
 </script></body></html>
 
 
