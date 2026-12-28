@@ -271,7 +271,7 @@ function smartRefreshTools(){
  for(const card of grid.querySelectorAll('.home-legal-card'))card.hidden=false;
 }
 function renderSmartHome(){
- window.AOPBoard?.home?.();
+ if(!$('dashboard').classList.contains('hidden'))window.AOPBoard?.home?.();
  if(!$('smartToday'))return;const s=smartSnapshot();
  for(const [id,value] of Object.entries({smartToday:window.AOPBoard?.count?.(db.ecourtCases||[],today())??s.hearings,smartUpcomingValue:s.upcoming,smartDue:money(s.balance),smartTasksValue:s.tasks+s.staffPending,smartReminderCount:s.hearings+s.dueTasks+s.staffDue+s.appointments+s.dueFees,smartRemStaff:s.staffPending,smartRemHearings:s.hearings,smartRemTasks:s.dueTasks,smartRemAppointments:s.appointments,smartRemFees:s.dueFees}))smartSet(id,value);
  smartSync();if($('smartSearchInput')?.value.trim())smartSearch();
@@ -298,7 +298,7 @@ function v6RenderLayout(){
  v6Order=v6LayoutOrder(v6Order||v6Read('layout',null));
  // Keep identity/search at the top and sync/backup controls at the end.
  for(const name of v6Order){const el=parent.querySelector(':scope > .'+name);if(el)parent.insertBefore(el,anchor)}
- if($('homeBoard'))parent.querySelector(':scope > .smart-overview')?.after($('homeBoard'));
+ if($('courtBoard'))parent.querySelector(':scope > .smart-overview')?.after($('courtBoard'));
  host.replaceChildren();
  for(const [i,name] of v6Order.entries()){const meta=v6Sections.find(x=>x[0]===name),row=homeElem('div','v6-layout-row'),title=v6Label(homeElem('strong',''),meta[2],meta[1]);const up=homeBtn('↑','light',()=>v6Move(i,-1)),down=homeBtn('↓','light',()=>v6Move(i,1));up.disabled=i<=3;down.disabled=i<3||i===v6Order.length-1;up.setAttribute('aria-label','Move '+meta[1]+' up');down.setAttribute('aria-label','Move '+meta[1]+' down');row.append(title,up,down);host.append(row)}
 }

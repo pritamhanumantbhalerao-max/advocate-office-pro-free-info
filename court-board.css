@@ -49,16 +49,16 @@
 /* Keep both titles readable over the navy panels, including translated text. */
 @media screen {
  #caseList .case-calendar-tabs button.btn {transition-property:transform,box-shadow,border-color!important}
- #caseList #courtBoard .cbHero h2,
+ #dashboard #courtBoard .cbHero h2,
  #caseList #premiumDiary .calendar-hero h2 {
    color:#ffdf94!important;
    font-weight:750;
    line-height:1.35;
  }
- #caseList #courtBoard .cbHero h2 *,
+ #dashboard #courtBoard .cbHero h2 *,
  #caseList #premiumDiary .calendar-hero h2 *,
  #caseList .case-calendar-tabs button.btn * {color:inherit!important;opacity:1}
- #caseList #courtBoard .cbHero h2 + small,
+ #dashboard #courtBoard .cbHero h2 + small,
  #caseList #premiumDiary .calendar-hero p {color:#f1f6ff!important}
  #caseList .case-calendar-tabs button.btn[aria-pressed=false] {
    background:#fffdf7;color:#0b2443;border-color:#ad8843;
@@ -85,27 +85,19 @@
 @media(prefers-reduced-motion:no-preference){#courtBoard .cbDays button[aria-pressed=true]{animation:cbSelect .22s ease-out}@keyframes cbSelect{from{box-shadow:inset 0 -5px #b88129}}}
 @media(max-width:350px){#courtBoard .cbLinks{grid-template-columns:1fr 1fr}#courtBoard .cbLinks .cbGreen{grid-column:1/-1}}
 
-#homeBoard[hidden],#homeBoard small[hidden]{display:none!important}
-#dashboard #homeBoard{background:linear-gradient(112deg,#071933,#11345b);padding:10px 15px 14px;border-radius:16px;box-shadow:0 5px 16px #0a233911;color:#fff;min-width:0}
-#homeBoard .hbHead,#homeBoard .hbDays button{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-#dashboard #homeBoard h2{font-size:16px;color:#ffdf94;margin:0;line-height:1.4}
-#homeBoard .hbDays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#dashboard #homeBoard button{font:inherit;font-weight:650;color:#fff;background:none;cursor:pointer;min-height:44px;border:0;padding:4px;font-size:13px;line-height:1.35}
-#dashboard #homeBoard .hbDays button{border:1px solid #bb9c5e;border-radius:10px;padding:9px 16px;background:#ffffff08;min-width:0}
-#homeBoard strong{font-size:23px;color:#ffdf94;font-variant-numeric:tabular-nums}
-#homeBoard small{flex-basis:100%;color:#ffe0a0;text-align:left;font-size:12px}
-#dashboard #homeBoard .hbDays button:is(:hover,:focus-visible){background:#24466b;border-color:#ffe3a6}
-#homeBoard button:focus-visible{outline:2px solid white;outline-offset:2px}
+
+#dashboard #courtBoard{margin:0;scroll-margin-top:100px}
+#dashboard #courtBoard .cbHero{position:relative;isolation:isolate;overflow:hidden;background:#091e3c}
+#dashboard #courtBoard .cbStats{border:1px solid #cba455}
+#dashboard #courtBoard .cbHero h2{font-size:clamp(17px,2vw,21px)}
+#dashboard #courtBoard .cbStats span{color:#fff}
+#dashboard #courtBoard .cbDays button{white-space:normal}
+#dashboard #courtBoard .cbList:empty{display:none}
 @media(prefers-reduced-motion:no-preference){
- #homeBoard .hbDays button{transition:transform .18s,background-color .18s}
- #homeBoard .hbDays button:hover{transform:translateY(-2px)}
- #homeBoard .hbDays button:active{transform:scale(.98)}
+ #dashboard #courtBoard .cbStats strong{display:block;animation:aopFigureIn .52s ease-out backwards}
+ #dashboard #courtBoard .cbStats button:nth-child(2) strong{animation-delay:90ms}
+ #dashboard #courtBoard .cbStats button:nth-child(3) strong{animation-delay:180ms}
+ #dashboard #courtBoard .cbStats button:nth-child(4) strong{animation-delay:270ms}
+ #dashboard #courtBoard .cbStats button:nth-child(5) strong{animation-delay:360ms}
 }
-@media(max-width:600px){
- #dashboard #homeBoard{padding:4px 10px 10px}
- #dashboard #homeBoard h2{font-size:15px}
- #homeBoard .hbDays{gap:7px}
- #dashboard #homeBoard .hbDays button{flex-direction:column;justify-content:flex-start;gap:2px;padding:6px 3px;font-size:12px}
- #homeBoard small{flex-basis:auto;text-align:center;font-size:11px}
- #homeBoard strong{font-size:21px}
-}
+@media(max-width:760px){#dashboard #courtBoard{scroll-margin-top:80px}}

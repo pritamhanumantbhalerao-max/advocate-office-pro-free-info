@@ -33,44 +33,16 @@ window.AOPBoard=(()=>{
   day=d;filter='All';venue=query='';render();
   $('courtBoard').querySelector('.cbDays [aria-pressed=true]')?.focus({preventScroll:true});
  }
- function homeStats(cases,d){
-  const next=following(d);
-  return [rowsFor(cases,d),rowsFor(cases.filter(x=>x.date_next_list===next),next)].map(rows=>({
-   total:rows.length,conflicts:rows.filter(r=>r.clash).length
-  }));
- }
- let midnight,watching=false;
  function home(){
-  const host=$('homeBoard');
-  if(!host||!window.AOPPremium?.openBoard)return;
-  const date=today(),stats=homeStats(db.ecourtCases||[],date);
-  host.hidden=false;
-  $('homeBoardOpen').onclick=()=>open();
-  stats.forEach(({total,conflicts},i)=>{
-   const b=$(i?'homeBoardNext':'homeBoardNow'),number=b.querySelector('strong'),alert=b.querySelector('small');
-   b.onclick=()=>open(i===1);
-   const value=String(total).padStart(2,'0');
-   if(number.textContent!==value){
-    number.textContent=value;
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
-     number.animate?.([{opacity:.4,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:340});
-   }
-   alert.hidden=!conflicts;
-   alert.textContent=conflicts?'⚠ '+conflicts+' hearings at same time / वेळ जुळते':'';
-  });
-  host.dataset.day=date;
-  clearTimeout(midnight);
-  const reset=()=>{if(host.dataset.day!==today())renderSmartHome();else home()};
-  midnight=setTimeout(reset,Math.max(1000,Date.parse(following(date)+'T00:00:00+05:30')-Date.now()+150));
-  if(!watching){
-   watching=true;
-   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&host.dataset.day!==today())renderSmartHome()});
-  }
+  const host=$('courtBoard');
+  if(!host||!host.querySelector('.cbBody'))return;
+  host.hidden=false;render();
  }
- function open(nextDay=false){
-  navigateOffice('caseList','',()=>{
-   base=today();day=nextDay?following(base):base;filter='All';venue=query='';window.AOPPremium.openBoard();
-   $('courtBoardTab').scrollIntoView({block:'center'});
+ function open(){
+  navigateOffice('dashboard','',()=>{
+   day=base=today();filter='All';venue=query='';home();
+   $('courtBoard').scrollIntoView({block:'start'});
+   $('courtBoard').querySelector('.cbDays button')?.focus({preventScroll:true});
   });
  }
  function render(){
@@ -83,14 +55,14 @@ window.AOPBoard=(()=>{
   const prep=new Map(smartRecords('preparation').map(r=>[String(r.caseRef).toUpperCase(),ready(r)]));
   for(const r of rows)r.prepared=!!prep.get(id(r.x));
   const finished=rows.filter(r=>done(r.h.status)).length;
-  const hero=el('div','cbHero'),top=el('div','cbFlex'),heading=el('div');
+  const hero=host.querySelector('.cbBody'),top=el('div','cbFlex'),heading=el('div');
   heading.append(el('h2','','⚖ Smart Court Board'),el('small','',future?'Tomorrow’s Cases / उद्याची प्रकरणे':'Today’s Cases / आजची प्रकरणे'));
   const clock=el('strong'),date=el('div','cbDate');date.append(el('span','',caseDateFormat(day)),clock);
   const days=el('div','cbDays');
   for(const [d,label,num] of [[now,'Today / आज',all.filter(x=>active(x,now)).length],[tomorrow,'Tomorrow / उद्या',planned.length]]){
    const b=btn(label+' ('+num+')',()=>switchDay(d));b.setAttribute('aria-pressed',String(d===day));days.append(b);
   }
-  top.append(heading,date);hero.append(top,days);
+  top.append(heading,date);hero.replaceChildren(top,days);
   const stats=el('div','cbStats'),chips=el('div','cbChips'),list=el('div','cbList'),count=el('span');
   if(future){
    stats.classList.add('cbTomorrow');
@@ -108,7 +80,7 @@ window.AOPBoard=(()=>{
   const progress=el('progress');progress.max=n||1;progress.value=finished;
   hero.append(stats,progress,el('small','',finished+' / '+n+' completed or adjourned · पूर्ण किंवा तहकूब'));
   }
-  host.replaceChildren(hero);
+  while(host.lastElementChild!==hero.parentElement)host.lastElementChild.remove();
   const collisions=rows.filter(r=>r.clash);
   if(collisions.length){
    const alert=el('div','cbAlert cbFlex');
@@ -142,8 +114,8 @@ window.AOPBoard=(()=>{
   clearTimeout(clockTimer);
   const fmt=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',timeStyle:'medium'});
   function tick(){
-   if(!clock.isConnected||host.hidden||$('caseList').classList.contains('hidden'))return;
-   if(today()!==base)return render();
+   if(!clock.isConnected||host.hidden||$('dashboard').classList.contains('hidden'))return;
+   if(today()!==base)return renderSmartHome();
    clock.textContent=fmt.format(new Date())+' IST';clockTimer=setTimeout(tick,1000);
   }
   tick();
