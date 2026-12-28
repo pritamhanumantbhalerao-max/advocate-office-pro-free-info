@@ -37,3 +37,13 @@ assert.deepEqual(totals(saved,day),[{total:1,conflicts:0},{total:2,conflicts:2}]
 assert.deepEqual(totals(saved,nextDay),[{total:2,conflicts:2},{total:0,conflicts:0}]);
 assert.deepEqual(totals([],day),[{total:0,conflicts:0},{total:0,conflicts:0}]);
 console.log('PASS homepage totals, conflict isolation, empty board and IST rollover');
+for(const status of ['Running','Adjourned']){
+ const old={...a,officeBoardV1:{day,status,time:'10:00'}};
+ const fixture={ecourtCases:[old]};
+ const change=(x,value)=>api.hearingPatch({ecourtCases:[x]},x,day,{...h,proceedings:'',status:value}).ecourtCases[0];
+ assert.throws(()=>change(a,status));
+ assert.equal(change(old,status).officeBoardV1.status,status);
+ assert.equal(change(old,'Completed').officeBoardV1.status,'Completed');
+ assert.equal(api.rowsFor(fixture.ecourtCases,day).length,1);
+}
+console.log('PASS removed statuses cannot be assigned, previous records preserved');

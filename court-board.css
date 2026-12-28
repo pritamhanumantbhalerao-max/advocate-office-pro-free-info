@@ -9,7 +9,7 @@
 #courtBoard .cbHero small{color:#c9daeb;font-size:12px}
 .cbDate{display:grid;color:#efd08b;text-align:right;font-variant-numeric:tabular-nums}
 .cbDate strong{color:white}
-.cbStats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid #e1b957aa;border-radius:12px;padding:12px 0;margin:16px 0 9px}
+.cbStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #e1b957aa;border-radius:12px;padding:12px 0;margin:16px 0 9px}
 #courtBoard button,.cbDialog button{cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:9px;background:#fff;border:1px solid #d6deea;color:#163350;padding:9px 12px;min-height:42px}
 #courtBoard .cbStats button{display:grid;gap:3px;background:transparent;min-width:0;padding:0 2px;color:#fff;border:0;border-radius:0;font-size:12px;justify-items:center}
 #courtBoard .cbStats button+button{border-left:1px solid #ffffff33}
@@ -32,7 +32,7 @@
 #courtBoard .cbGold{background:#edd094;border-color:#d7b168;color:#34270d}
 #courtBoard .cbGreen,.cbDialog .cbGreen{background:#e9f8ef;color:#16603d;border-color:#b9dfc9}
 .cbTag{padding:5px 10px;border-radius:18px;background:#ffefc9;color:#74480c;font-size:12px}
-.cb1{background:#e5edff;color:#214da5}.cb2{background:#dcf6e9;color:#14603b}.cb3{background:#f2eafe;color:#684493}
+.cb2{background:#dcf6e9;color:#14603b}
 .cbDialog{width:min(94vw,480px);max-height:88vh;overflow:auto;background:white;border:1px solid #dabc79;padding:0;border-radius:15px;margin:auto}
 .cbDialog::backdrop{background:#081831aa}
 .cbDialog form{display:grid;gap:10px;padding:18px}

@@ -3,11 +3,12 @@
 window.AOPBoard=(()=>{
  const el=(tag,cls='',text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
  const btn=(text,fn,cls='')=>{const b=el('button',cls,text);b.type='button';b.onclick=fn;return b};
- const statuses=['Waiting','Running','Completed','Adjourned'],mr=['प्रतीक्षेत','सुरू','पूर्ण','तहकूब'];
+ const statuses=['Waiting','Completed'],mr=['प्रतीक्षेत','पूर्ण'];
  const court=x=>String(x.establishment_name||x.court_name||'').trim();
  const id=x=>String(x.cino||'').toUpperCase();
  const state=(x,d)=>x.officeBoardV1?.day===d?x.officeBoardV1:{day:d,status:'Waiting',time:x.boardPlanV1?.day===d?x.boardPlanV1.time:''};
  const can=()=>writable&&!failed&&cloud.permission==='owner';
+ const legacy=s=>s==='Running'||s==='Adjourned';
  const done=s=>s==='Completed'||s==='Adjourned';
  const stamp=()=>new Date().toISOString();
  const opt=(values,selected)=>{const s=el('select');for(const v of values)s.add(new Option(v,v));if(values.includes(selected))s.value=selected;return s};
@@ -54,7 +55,7 @@ window.AOPBoard=(()=>{
   const rows=rowsFor(future?planned:all,day),n=rows.length;
   const prep=new Map(smartRecords('preparation').map(r=>[String(r.caseRef).toUpperCase(),ready(r)]));
   for(const r of rows)r.prepared=!!prep.get(id(r.x));
-  const finished=rows.filter(r=>done(r.h.status)).length;
+  const finished=rows.filter(r=>r.h.status==='Completed').length;
   const hero=host.querySelector('.cbBody'),top=el('div','cbFlex'),heading=el('div');
   heading.append(el('h2','','⚖ Smart Court Board'),el('small','',future?'Tomorrow’s Cases / उद्याची प्रकरणे':'Today’s Cases / आजची प्रकरणे'));
   const clock=el('strong'),date=el('div','cbDate');date.append(el('span','',caseDateFormat(day)),clock);
@@ -78,7 +79,9 @@ window.AOPBoard=(()=>{
    b.append(el('strong','',i?rows.filter(r=>r.h.status===v).length:n),el('span','',i?v:'Total'),el('small','',i?mr[i-1]:'एकूण'));stats.append(b);
   }
   const progress=el('progress');progress.max=n||1;progress.value=finished;
-  hero.append(stats,progress,el('small','',finished+' / '+n+' completed or adjourned · पूर्ण किंवा तहकूब'));
+  const previous=rows.filter(r=>legacy(r.h.status)).length;
+  hero.append(stats,progress,el('small','',finished+' / '+n+' completed · पूर्ण'));
+  if(previous)hero.append(el('small','',' · '+previous+' with earlier status / जुन्या नोंदी'));
   }
   while(host.lastElementChild!==hero.parentElement)host.lastElementChild.remove();
   const collisions=rows.filter(r=>r.clash);
@@ -123,7 +126,7 @@ window.AOPBoard=(()=>{
  function card({x,h,clash,prepared},future){
   if(future)return planCard(x,h,clash,prepared);
   const c=el('article','cbCard'),top=el('div','cbFlex'),actions=el('div','cbActions');
-  top.append(el('strong','',caseTitle(x)),el('b','cbTag cb'+statuses.indexOf(h.status),h.status));
+  top.append(el('strong','',caseTitle(x)),el('b',h.status==='Completed'?'cbTag cb2':'cbTag',h.status));
   c.append(top,el('h3','',casePartyTitle(x)),el('div','cbHint',(court(x)||'Court not recorded')+' · '+(h.room||x.court_no||'')+' · '+(representedRoles.find(a=>a[0]===representedRole(x))?.[1]||'')));
   c.append(el('div','cbMeta','◷ '+(h.time||'Time not set')+'   ·   '+(h.stage||x.purpose_name||'Stage not set')));
   if(clash)c.append(el('div','cbAlert','⚠ Same time · Different court'));
@@ -229,7 +232,7 @@ window.AOPBoard=(()=>{
   const selected=day,at=base;const {dlg,form,field}=dialog(x,'WhatsApp preview');
   const h=state(x,day),index=statuses.indexOf(h.status);
   const text=field('Review before sharing / पाठवण्यापूर्वी तपासा','textarea',
-   day!==base?['नमस्कार,',caseTitle(x),court(x),'उद्याची सुनावणी · '+caseDateFormat(day),h.time?h.time+' IST':'','कृपया न्यायालयाकडून वेळ व तारीख तपासा.',db.settings.name].filter(Boolean).join('\n'):['नमस्कार,',caseTitle(x),court(x),'आजची स्थिती · '+(mr[index]||h.status),x.date_next_list>day?'पुढील तारीख · '+caseDateFormat(x.date_next_list):'पुढील तारीख अद्याप नोंदलेली नाही.',db.settings.name].filter(Boolean).join('\n'));
+   day!==base?['नमस्कार,',caseTitle(x),court(x),'उद्याची सुनावणी · '+caseDateFormat(day),h.time?h.time+' IST':'','कृपया न्यायालयाकडून वेळ व तारीख तपासा.',db.settings.name].filter(Boolean).join('\n'):['नमस्कार,',caseTitle(x),court(x),'आजची स्थिती · '+(mr[index]||({Running:'सुरू',Adjourned:'तहकूब'})[h.status]||h.status),x.date_next_list>day?'पुढील तारीख · '+caseDateFormat(x.date_next_list):'पुढील तारीख अद्याप नोंदलेली नाही.',db.settings.name].filter(Boolean).join('\n'));
   text.rows=7;form.onsubmit=e=>e.preventDefault();
   form.append(btn('Open WhatsApp / संपर्क निवडा',()=>{if(today()!==at||day!==selected){dlg.close();return}if(text.value.trim())location.assign('https://wa.me/?text='+encodeURIComponent(text.value.trim()))},'cbGreen'));dlg.showModal();
  }
@@ -240,7 +243,8 @@ window.AOPBoard=(()=>{
  }
  function hearingPatch(data,x,d,input){
   const {status,time,room,attendance,proceedings,next,stage}=input;
-  if(!statuses.includes(status)||!active(x,d)||(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))throw Error('Check time or status.');
+  const unchanged=legacy(status)&&state(x,d).status===status;
+  if((!statuses.includes(status)&&!unchanged)||!active(x,d)||(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))throw Error('Check time or status.');
   if(next&&(!caseValidDay(next)||next<=d))throw Error('Next hearing must be after today.');
   const w=workspace(data),prev=state(x,d),at=stamp(),ref=id(x);
   const event={day:d,status,time,room,attendance,stage:prev.stage||x.purpose_name||'',updatedAt:at};
@@ -270,6 +274,10 @@ window.AOPBoard=(()=>{
   const h=state(x,day),d=day,existing=smartRecords('roz').find(r=>r.id===h.rozId&&r.caseRef===id(x));
   const {form,field,saveForm}=dialog(x,'Hearing Update / सुनावणी नोंद');
   const status=field('Status / स्थिती',statuses,h.status),attendance=field('Attendance / हजेरी',['Not recorded','Present','Absent','Exemption'],h.attendance);
+  if(legacy(h.status)){
+   const keep=new Option('Keep saved status / पूर्वीची स्थिती ठेवा','',true,true);
+   keep.disabled=true;status.add(keep,0);status.selectedIndex=0;
+  }
   const time=field('Time / वेळ (IST)','time',h.time),room=field('Court room / कोर्ट क्रमांक','text',h.room||x.court_no||'');
   const notes=field('Roznama / आजचे कामकाज','textarea',existing?.proceedings);
   const next=field('Next hearing / पुढील तारीख','date',x.date_next_list>d?x.date_next_list:'');
@@ -279,7 +287,7 @@ window.AOPBoard=(()=>{
   saveForm('Save Update / जतन करा',()=>{
    if(existing!==smartRecords('roz').find(r=>r.id===h.rozId&&r.caseRef===id(x)))throw Error('Reopen the hearing.');
    if(x.date_next_list>d&&!next.value)throw Error('Keep or replace the saved next date.');
-   return hearingPatch(db,x,d,{status:status.value,time:time.value,attendance:attendance.value,room:room.value.trim(),proceedings:notes.value.trim(),next:next.value,stage:stage.value.trim()});
+   return hearingPatch(db,x,d,{status:status.value||h.status,time:time.value,attendance:attendance.value,room:room.value.trim(),proceedings:notes.value.trim(),next:next.value,stage:stage.value.trim()});
   });
  }
  function moneyPatch(data,x,d,kind,amount,account,note){
