@@ -445,8 +445,89 @@ body canvas.office-backdrop{display:block;position:absolute;inset:0;width:100%;h
 #dashboard .smart-metric-copy strong,#wallet #walletClosing{display:block;animation:aopFigureIn .52s ease-out backwards}
 #dashboard .smart-metric:nth-child(2) strong{animation-delay:90ms}
 #dashboard .smart-metric:nth-child(3) strong{animation-delay:180ms}
-</style><style>canvas.office-backdrop{display:none}</style></head>
-<body class="locked" data-theme="light" data-aop-lang-scope="office"><div id="officeLoading" role="status"><img src="/icon-192.png" width="80" height="80" alt=""><h2>Advocate Office PRO</h2><p id="loadingNotice">Opening your secure office…</p><div id="loadingActions" hidden><a href="/office.html">Retry <span data-aop-l10n="retry" class="aop-secondary aop-slash" lang="mr" dir="ltr">पुन्हा प्रयत्न</span></a> · <a href="/login.html">Sign in <span data-aop-l10n="signIn" class="aop-secondary aop-slash" lang="mr" dir="ltr">साइन इन</span></a></div></div>
+</style><style>canvas.office-backdrop{display:none}</style><style id="courtEntryStyles">
+body #officeLoading.court-entry{position:fixed;inset:0;z-index:2147483000;min-height:0;overflow:auto;padding:18px;align-content:center;align-content:safe center;justify-items:center;text-align:center;color:#f8dd9d;background:radial-gradient(ellipse at 50% 40%,#193d65,#091e39 55%,#040e20)}
+body.locked #officeLoading.court-entry,body #officeLoading.court-entry.present{display:grid}
+#officeLoading.court-entry #loadingNotice:before,#officeLoading.court-entry #loadingNotice:after{content:none!important}
+#officeLoading #loadingNotice:empty{display:none}
+#officeLoading #loadingNotice:not(:empty){color:#fff;max-width:34rem;overflow-wrap:anywhere;padding:10px;margin:6px}
+#officeLoading .ce-art{width:min(235px,65vw,42vh);height:auto;filter:drop-shadow(0 0 7px #e6bc5640)}
+.ce-art path,.ce-art circle{stroke-dasharray:1;animation:ceDraw 1.05s ease-out backwards}
+.ce-art .ce-column{animation-delay:.24s}
+.ce-art .ce-justice{animation-delay:.43s}
+.ce-brand{font:clamp(21px,5vw,32px) Georgia,serif;color:white;letter-spacing:.5px;animation:ceRise .5s .55s backwards}
+.ce-brand b{color:#efd08a}
+.ce-rule{width:190px;height:1px;background:linear-gradient(90deg,transparent,#edc46f,transparent);margin:17px 0;position:relative;animation:ceRise .4s .83s backwards}
+.ce-rule:after{content:"";position:absolute;width:7px;height:7px;left:calc(50% - 4px);top:-3px;background:#f7d68c;transform:rotate(45deg);box-shadow:0 0 13px #f6c65b;animation:cePulse 1.6s ease-in-out infinite alternate}
+#ceHello{font-size:13px;color:#f6d690;letter-spacing:3px;text-transform:uppercase}
+#ceName{font-size:clamp(16px,4vw,22px);font-weight:600;color:white;letter-spacing:normal;text-transform:none;margin-top:7px;overflow-wrap:anywhere;max-width:min(90vw,680px)}
+#ceHello:not([hidden]){animation:ceRise .46s ease var(--ce-delay,0ms) backwards}
+.ce-dust{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.ce-dust i{position:absolute;border-radius:100%;background:#ffdc8c;box-shadow:0 0 7px #efbc59;animation:ceFloat 6s linear infinite}
+#officeLoading.court-entry.leaving{animation:ceLeave .42s ease-in forwards;pointer-events:none}
+@keyframes ceDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes ceRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes ceLeave{to{opacity:0;transform:scale(1.08)}}
+@keyframes ceFloat{0%{opacity:0;transform:translateY(12vh)}50%{opacity:.7}100%{opacity:0;transform:translate(9px,-18vh)}}
+@keyframes cePulse{from{opacity:.45}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#officeLoading.court-entry *,#officeLoading.court-entry *:after{animation:none!important}}
+@media(max-height:390px){#officeLoading .ce-art{width:120px}.ce-rule{margin:10px 0}}
+</style></head>
+<body class="locked" data-theme="light" data-aop-lang-scope="office"><div id="officeLoading" class="court-entry" role="status">
+<div class="ce-dust" aria-hidden="true"></div>
+<svg class="ce-art" aria-hidden="true" viewBox="0 0 260 180" fill="none" stroke="#edcb81" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<path pathLength="1" d="M18 64L130 14L242 64Z M32 59L130 23L228 59Z"/>
+<path pathLength="1" d="M20 68H240V75H20Z"/>
+<circle pathLength="1" cx="130" cy="45" r="10"/><path pathLength="1" d="M130 38V52M123 45H137"/>
+<path pathLength="1" class="ce-column" transform="translate(28 0)" d="M0 80H27M4 80V139M23 80V139M0 139H27M2 84H25M2 135H25M10 88V131M17 88V131"/>
+<path pathLength="1" class="ce-column" transform="translate(69 0)" d="M0 80H27M4 80V139M23 80V139M0 139H27M2 84H25M2 135H25M10 88V131M17 88V131"/>
+<path pathLength="1" class="ce-column" transform="translate(164 0)" d="M0 80H27M4 80V139M23 80V139M0 139H27M2 84H25M2 135H25M10 88V131M17 88V131"/>
+<path pathLength="1" class="ce-column" transform="translate(205 0)" d="M0 80H27M4 80V139M23 80V139M0 139H27M2 84H25M2 135H25M10 88V131M17 88V131"/>
+<path pathLength="1" class="ce-column" d="M24 144H236V150H24Z M15 154H245V160H15Z M7 164H253"/>
+<path pathLength="1" class="ce-justice" stroke="#ffe7aa" stroke-width="2" d="M130 89V131M115 131H145M108 99H152M109 99L100 116H118L109 99M151 99L142 116H160L151 99M100 116Q109 125 118 116M142 116Q151 125 160 116"/>
+<circle pathLength="1" class="ce-justice" cx="130" cy="87" r="3"/></svg>
+<div class="ce-brand">Advocate Office <b>PRO</b></div><div class="ce-rule" aria-hidden="true"></div>
+<div id="ceHello" hidden>Welcome Back<div id="ceName"></div></div>
+<p id="loadingNotice"></p><div id="loadingActions" hidden><a href="/office.html">Retry <span data-aop-l10n="retry" class="aop-secondary aop-slash" lang="mr" dir="ltr">पुन्हा प्रयत्न</span></a> · <a href="/login.html">Sign in <span data-aop-l10n="signIn" class="aop-secondary aop-slash" lang="mr" dir="ltr">साइन इन</span></a></div></div>
+<script id="courtEntrance">
+(()=>{
+ const start=performance.now(), body=document.body, panel=document.getElementById('officeLoading');
+ const hello=document.getElementById('ceHello'), name=document.getElementById('ceName');
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ if(reduce.matches)return;
+ const dust=panel.querySelector('.ce-dust');
+ for(let i=0;i<52;i++){
+  const p=document.createElement('i'),d=1+Math.random()*2;
+  p.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;width:'+d+'px;height:'+d+'px;animation-delay:-'+Math.random()*6+'s';
+  dust.append(p);
+ }
+ let timer;
+ function finish(){
+  clearTimeout(timer);panel.classList.remove('present','leaving');hello.hidden=true;name.textContent='';
+  document.removeEventListener('keydown',skip);panel.removeEventListener('click',finish);
+ }
+ function skip(e){if(e.key==='Escape'||e.key==='Tab')finish()}
+ const watch=new MutationObserver(()=>{
+  if(body.classList.contains('locked')){finish();return}
+  if(panel.classList.contains('present')||window.aopOfficeReady!==true||!document.getElementById('loadingActions').hidden)return;
+  watch.disconnect();
+  if(document.hidden||reduce.matches)return;
+  const elapsed=performance.now()-start;
+  const label=document.getElementById('dashOfficeName')?.textContent.trim();
+  name.textContent=label&&label!=='Advocate Office PRO'?label:'';
+  hello.style.setProperty('--ce-delay',Math.max(0,1120-elapsed)+'ms');
+  hello.hidden=false;
+  panel.classList.add('present');
+  timer=setTimeout(()=>{
+   panel.classList.add('leaving');timer=setTimeout(finish,430);
+  },Math.max(850,2280-elapsed));
+  panel.addEventListener('click',finish);document.addEventListener('keydown',skip);
+  const relock=new MutationObserver(()=>{if(body.classList.contains('locked')){finish();relock.disconnect()}});
+  relock.observe(body,{attributes:true,attributeFilter:['class']});
+ });
+ watch.observe(body,{attributes:true,attributeFilter:['class']});
+})();
+</script>
 <header class="aop-office-header"><div class="brand"><div class="brand-left"><div class="adv-logo" aria-label="Advocate logo">
 <svg viewBox="0 0 100 100" role="img" xmlns="http://www.w3.org/2000/svg">
 <circle cx="50" cy="50" r="46" fill="none" stroke="#d7ad56" stroke-width="3"/>
