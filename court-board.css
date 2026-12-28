@@ -116,3 +116,4 @@
  #courtBoard .cbSlide.cbExpanded{transition-delay:0s}
  #courtBoard .cbStats button[aria-expanded]::after{transition:transform .22s ease}
 }
+#courtBoard .cbCourtGroup{grid-column:1/-1;margin:4px 0 0;padding:8px 12px;border-left:3px solid #c79841;border-radius:5px;background:#edf2fa;color:#102846;font-size:15px}
