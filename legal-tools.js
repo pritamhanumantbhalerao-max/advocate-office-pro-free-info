@@ -180,7 +180,7 @@ function caseFinance(host){
  const snapshot=fingerprint();
  const current=()=>owner()&&ctx.getData()===data&&fileRef.toUpperCase()===ref&&cases().filter(x=>String(x.cino).toUpperCase()===ref).length===1&&snapshot===fingerprint()&&!changed();
  const manage=E("details","legal-record case-link-manager"),caption=E("summary","","Manage invoice & expense links / जोडलेल्या नोंदी");
- manage.append(caption,E("p","legal-muted","Court Board direct receipts count in automatic totals. Edit them in Wallet. Linking affects automatic totals. Editing a linked record changes the original invoice or expense."),save,linked,list);
+ manage.append(caption,E("p","legal-muted","Linked Wallet and Court Board receipts count in automatic totals. Edit them in Wallet. Linking affects automatic totals. Editing a linked record changes the original invoice or expense."),save,linked,list);
  host.append(summary,feedback,manage);
  function figures(values){
   const base={received:0,due:0,cost:0};
@@ -324,7 +324,7 @@ function caseFinance(host){
  }
  const cents=n=>Math.round(Number(n||0)*100);
  for(const x of data.invoices)add(x,"invoice",[x.number,x.client,x.caseNo,x.court,x.date,amount(cents(x.received))].filter(Boolean).join(" · "),cents(x.received),cents(x.due),0);
- for(const x of data.officeExpenses)add(x,"expense",["Expense",x.date,x.description,amount(cents(x.amount))].join(" · "),0,0,cents(x.amount));
+ for(const x of data.officeExpenses)add(x,"expense",["Expense",x.date,x.category,x.walletClient,x.description,amount(cents(x.amount))].join(" · "),0,0,cents(x.amount));
  const missing=[...saved].filter(([k,id])=>id===ref&&counts.get(k)!==1).length;
  if(missing)feedback.textContent=missing+" missing or ambiguous links excluded. Review before saving.";
  if(!linked.children.length)linked.hidden=true;
