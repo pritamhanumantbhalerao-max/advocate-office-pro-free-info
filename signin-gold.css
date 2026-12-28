@@ -1,0 +1,51 @@
+.lp-sky,.lp-tide{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.lp-tide{top:auto;bottom:-2%;height:32%;width:125%;color:#ebbe64;opacity:.34}
+.lp-sky{color:#ffe6a5;opacity:.58}
+.lp-emblem{display:block;width:84px;height:auto;margin:0 0 12px;color:#ffda8a}
+.lp-back{display:none}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes lpSweep{0%,69%{transform:translateX(-140%) skewX(-22deg)}94%,100%{transform:translateX(500%) skewX(-22deg)}}
+ @keyframes lpTrace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+ @keyframes lpSurf{from{transform:translate3d(-3%,10%,0) scaleY(.88)}to{transform:translate3d(-29%,-6%,0) scaleY(1.16)}}
+ @keyframes lpStream{to{stroke-dashoffset:-1}}
+ @keyframes lpSpark{0%,100%{opacity:.14;transform:translateY(12px)}45%{opacity:1}80%{opacity:.55;transform:translateY(-27px)}}
+ @keyframes lpBalance{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+ @keyframes lpGold{to{background-position:200% center}}
+ @keyframes lpBeacon{0%,100%{box-shadow:0 0 0 0 #ffcf7666}65%,99%{box-shadow:0 0 0 11px #ffcf7600}}
+ .auth-brand .lp-tide{width:145%;height:37%;opacity:.57;animation:lpSurf 3.8s ease-in-out infinite alternate}
+ .auth-brand .lp-back{display:block;opacity:.33;color:#89caff;bottom:0;animation:lpSurf 4.8s ease-in-out infinite alternate-reverse}
+ .lp-comet{stroke:#fff3bb;stroke-width:2.6;stroke-dasharray:.08 .92;animation:lpStream 3.6s linear infinite}
+ .lp-comet:nth-child(8){animation-delay:-1.4s}
+ .lp-comet:nth-child(12){animation-delay:-2.5s}
+ .auth-brand .lp-sky{opacity:.88;animation:none}
+ .lp-sky circle{animation:lpSpark 4.9s var(--phase) ease-in-out infinite}
+ .auth-brand .lp-emblem path:nth-child(3){transform-origin:55px 35px;animation:lpTrace 1s ease-out backwards,lpBalance 1.7s ease-in-out infinite alternate}
+ .auth-brand .lp-tide{height:27%;opacity:.46;mask-image:linear-gradient(0deg,#000 15%,#0003 62%,transparent)}
+ .auth-brand .lp-back{opacity:.32}
+ .auth-brand .lp-sky{opacity:.85}
+ .lp-sky circle{vector-effect:non-scaling-stroke;stroke:currentColor;stroke-width:1.2px}
+ @media(min-width:721px){.lp-sky circle{transform-box:fill-box;transform-origin:center;scale:2 .5}}
+ .auth-brand .auth-logo-wrap{position:relative}
+ .auth-logo-wrap .lp-emblem{position:absolute;left:calc(100% + 26px);width:116px;margin:0;filter:drop-shadow(0 0 6px #e8b96166)}
+ .auth-logo-wrap .lp-emblem path{stroke-dasharray:1;animation:lpTrace 1.1s ease-out backwards}
+ .auth-page .login-features>span::before{animation:lpBeacon 3s ease-out infinite}
+ .auth-page .login-features>span:nth-child(2)::before{animation-delay:.5s}
+ .auth-page .login-features>span:nth-child(3)::before{animation-delay:1s}
+ .auth-page .login-features>span:nth-child(4)::before{animation-delay:1.5s}
+ .auth-page #submitButton:not(:disabled){position:relative;overflow:hidden;isolation:isolate;animation:lpBeacon 2.8s infinite}
+ #submitButton:not(:disabled)::after{content:"";position:absolute;pointer-events:none;inset:0 auto 0 0;width:30%;z-index:-1;background:linear-gradient(95deg,transparent,#fff9,transparent);animation:lpSweep 3.5s ease-in-out infinite}
+ .auth-tabs button[aria-pressed=true]{position:relative;overflow:hidden}
+ .auth-tabs button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 5% 0;height:2px;background:linear-gradient(90deg,transparent 33%,#ffda87 50%,transparent 67%) 0 center/200% 100%;animation:lpGold 3s linear infinite}
+ @supports(background-clip:text){
+  body.auth-page .auth-brand h1{background:linear-gradient(105deg,#fff 30%,#ffcf70 46%,#fff8da 52%,#fff 62%) 0 center/200% 100%;background-clip:text;color:transparent;animation:lpGold 4.6s linear infinite}
+ }
+ @media(max-width:720px){
+  .auth-brand .lp-tide{height:42%;opacity:.68}
+  .auth-logo-wrap .lp-emblem{left:5%;width:90%;animation:goldCourt 8s infinite}
+  .auth-logo-wrap:has(.lp-emblem) img{animation:goldLogo 8s infinite}
+  @keyframes goldCourt{0%,34%,94%,100%{opacity:0}44%,84%{opacity:1}}
+  @keyframes goldLogo{0%,34%,94%,100%{opacity:1}44%,84%{opacity:0}}
+ }
+}
+@media(prefers-reduced-motion:reduce){.auth-brand svg.lp-emblem,.auth-brand .lp-sky,.auth-brand .lp-tide{display:none}}
+@media(forced-colors:active),print{body.auth-page .auth-brand h1{background:none;color:inherit}}
