@@ -1,6 +1,8 @@
 // Run before parsing the form. The locked office verifies the account before loading any records.
 (()=>{
- if(!navigator.userAgent.includes("AdvProDocumentNative/1")||location.search||location.hash)return;
+ if(!navigator.userAgent.includes("AdvProDocumentNative/1"))return;
+ document.documentElement.classList.add("android-auth");
+ if(location.search||location.hash)return;
  try{
   if(!localStorage.getItem("aop-public-classic-v1"))return;
   const root=document.documentElement;

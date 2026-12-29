@@ -99,3 +99,22 @@ html.app-resuming #appResume{position:fixed;inset:0;display:flex;align-items:cen
  html.app-resuming #appResume::after{animation:resumeGold 1.1s ease-in-out infinite alternate}
  @keyframes resumeGold{from{background-position:left}to{background-position:right}}
 }
+
+/* Keep the Android sign-in surface opaque while WebView paints and resizes. */
+html.android-auth{background:#081d38}
+html.android-auth .auth-page .login-card,
+html.android-auth .auth-page .auth-logo-wrap,
+html.android-auth .auth-page .auth-logo-wrap img{
+ animation:none!important;opacity:1;transform:none
+}
+html.android-auth .auth-page .gold-paper,
+html.android-auth .auth-page .gold-horizon{display:none}
+html.android-auth .auth-page .login-card #formTitle{
+ background:none;color:#102844;animation:none
+}
+html.android-auth .auth-page .auth-brand h1{background:none;color:white;animation:none}
+html.android-auth .auth-page #submitButton:not(:disabled){animation:none}
+html.android-auth .auth-page #submitButton:not(:disabled)::after{display:none}
+@media(max-width:720px){
+ html.android-auth .auth-page .auth-logo-wrap .lp-emblem{display:none}
+}
