@@ -367,7 +367,6 @@ function v6Init(){
  mobile?.addEventListener('touchstart',e=>{const p=e.changedTouches[0];touch={x:p.clientX,y:p.clientY}}, {passive:true});
  mobile?.addEventListener('touchend',e=>{if(!touch)return;const p=e.changedTouches[0],dx=p.clientX-touch.x,dy=p.clientY-touch.y;touch=null;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.5)return;const pages=['dashboard','caseList','wallet'],at=pages.indexOf(navRoute.page);if(at>=0){const next=at+(dx<0?1:-1);if(pages[next])navigateOffice(pages[next])}}, {passive:true});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('v6-immersive'))v6TogglePreview()});
- v6RenderHome();
 }
 
 function initSmartHome(){
@@ -383,7 +382,7 @@ function initSmartHome(){
  bind('smartAddClient',()=>{if(writable){homeGoto('clients');$('cName').focus()}});
  bind('smartAddExpense',()=>{if(writable){homeGoto('wallet');$('walletAddExpense').click()}});
  smartRefreshTools();
- window.addEventListener('online',smartSync);window.addEventListener('offline',smartSync);renderSmartHome();
+ window.addEventListener('online',smartSync);window.addEventListener('offline',smartSync);
 }
 
 function renderHomeV4(){
@@ -1252,7 +1251,8 @@ const accountNotice=$('accountNotice');accountNotice.hidden=!!writable;accountNo
 if(!writable){$('accountNotice').classList.add('readonly-note');document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id||'',txt=(b.textContent||'').trim();if(/^(Save|Add|Delete|Edit|Record|Update|Complete|Reopen|Remove|Import|Restore)/i.test(txt)||/^(save|add|clear|remove|cashAdd|caseAdd|liveFetch|otAdd|proDocAdd|proExpenseAdd)/.test(id)){e.preventDefault();e.stopImmediatePropagation();window.AOPDialog.alert('This workspace is read-only.');}},true);for(const x of document.querySelectorAll('input[type=file]'))x.disabled=true}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
-resetForm();loadSettings();renderDashboard();renderClients();
+// Each route builds its own table when opened. Keep invoice suggestions ready.
+resetForm();loadSettings();renderDashboard();invoiceClientPicker?.refresh();
 
 
 $('publicLogout').onclick=async()=>{await queue;if(failed&&!await window.AOPDialog.confirm('Unsaved changes exist. Export backup before signing out. Continue?'))return;const result=await window.officeSupabase.auth.signOut();if(result.error)window.AOPDialog.alert(result.error.message);else location.replace('/login.html');};
