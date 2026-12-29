@@ -28,7 +28,7 @@ await enter(access);
 async function enter(access){
 if(access.passwordRequired){await client.auth.signOut({scope:"local"});show("login");$("logout").hidden=true;status("Sign in with your owner email and password.");return;}
 if(access.mfaRequired){await showOwnerChallenge();return;}
-show("dashboard");renderOwnerSecurity(access);await load();
+show("dashboard");window.connectAdminDiagnostics?.(client);renderOwnerSecurity(access);await load();
 }
 let pendingFactor=null;
 function mfaCode(id){const code=$(id).value.trim();if(!/^[0-9]{6}$/.test(code))throw Error("Enter a six-digit verification code.");return code;}
@@ -79,7 +79,31 @@ function accountPlanLabel(id){const s=accountBilling[id];if(!s)return "Unavailab
 
 function val(id,v){$(id).textContent=String(v??"—");}
 function setPanel(id){panel=id;for(const b of document.querySelectorAll("[data-panel]")){const yes=b.dataset.panel===id;b.classList.toggle("selected",yes);b.setAttribute("aria-pressed",String(yes));if(yes){const title=b.dataset.aopAdminTitle||b.textContent;val("panelTitle",title);$("panelTitle").dataset.aopUi=title;window.AOPL10n?.mark($("panelTitle"),title);}}for(const s of document.querySelectorAll("[data-view]"))s.hidden=s.dataset.view!==id;}
-function navigate(id){setPanel(id);if(panel==="support")run(loadTickets);if(panel==="notices")run(loadPush);}
+let errorRequest = 0;
+async function refreshErrors(){
+ const seq=++errorRequest, list=$("errorRows"), state=$("errorState");
+ list.replaceChildren();
+ state.textContent="Loading… / तपासत आहे…";
+ try{
+  const {data,error}=await client.rpc("aop_error_summary");
+  if(seq!==errorRequest || $("dashboard").hidden)return;
+  if(error || !Array.isArray(data))throw Error();
+  const names={dashboard:"Dashboard",office:"Office",caseList:"My Cases",wallet:"Office Wallet",admin:"Super Admin",newInvoice:"New Invoice",invoices:"Invoices",clients:"Clients",settings:"Settings",staffManagement:"Staff",officeTools:"Legal Tools",documentStudio:"Document Studio",invoicePreview:"Invoice Preview"};
+  const kinds={Promise:"Unhandled promise",ScriptLoad:"Script load",StyleLoad:"Stylesheet load",Script:"Script error"};
+  const fmt=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  for(const r of data){
+   const row=document.createElement("li"), label=document.createElement("strong");
+   label.textContent=(names[r.area]||"Office")+" · "+(kinds[r.kind]||r.kind);
+   row.append(label,document.createElement("br"),String(r.reports)+" × · Last seen / शेवटची नोंद "+fmt.format(new Date(r.last_seen))+" IST");
+   list.append(row);
+  }
+  state.textContent=data.length ? data.reduce((sum,r)=>sum+Number(r.reports),0)+" reports / अहवाल" : "No reports in 7 days / सात दिवसांत अहवाल नाहीत";
+ }catch{
+  if(seq===errorRequest){list.replaceChildren();state.textContent="Unable to load reports. Retry. / अहवाल मिळाले नाहीत. पुन्हा प्रयत्न करा.";}
+ }
+}
+$("errorRefresh").addEventListener("click",refreshErrors);
+function navigate(id){setPanel(id);if(panel==="errors")refreshErrors();if(panel==="support")run(loadTickets);if(panel==="notices")run(loadPush);}
 for(const b of document.querySelectorAll("[data-panel]"))b.addEventListener("click",()=>navigate(b.dataset.panel));for(const b of document.querySelectorAll("[data-open]"))b.addEventListener("click",()=>navigate(b.dataset.open));
 async function loadUsers(){
 const d=await api("list",{page,search});rows=d.users;accountBilling=Object.create(null);
@@ -202,7 +226,7 @@ const enterpriseModules=[
 ["Infrastructure","Platform Settings","Existing app and platform settings.","app","connected"],
 ["Infrastructure","API Key Management","Provider integration status; keys never exposed.","security","provider"],
 ["Infrastructure","Database Monitoring","Supabase provider dashboard.","security","provider"],
-["Infrastructure","Error Center","Render deployment dashboard; no aggregated errors.","security","provider"],
+["Infrastructure","Error Center","7-day error counts by area and type.","errors","connected"],
 ["Infrastructure","Maintenance Control","Existing maintenance announcement setting.","app","connected"],
 ["Infrastructure","Privacy & Consent","Existing opted-in push controls; consent center not connected.","notices","provider"],
 ["Infrastructure","Data Export Center","Existing account and overview exports.","overview","connected"],
