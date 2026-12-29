@@ -12,7 +12,36 @@ async function support(){
  if([...category.options].some(o=>o.value===topic))category.value=topic;
  const client=window.AOPCreateClient(url,key,{auth:{storageKey:"aop-public-classic-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
  let owner=null,busy=false,epoch=0;
- function clear(){epoch++;owner=null;list.replaceChildren();form.reset();form.hidden=true;status.textContent='Sign in to create or view tickets. / तक्रारींसाठी साइन इन करा.'}
+ function fill(name='',username='',mobile=''){
+  const group=by('careAccount');
+  if(!group)return;
+  group.hidden=true;
+  for(const [id,raw] of Object.entries({Name:name,Username:username,Mobile:mobile})){
+   const field=by('care'+id);
+   field.value=typeof raw==='string'?raw.trim().slice(0,150):'';
+   field.parentElement.hidden=!field.value;
+   if(field.value)group.hidden=false;
+  }
+ }
+ async function account(token,turn){
+  const uid=owner;
+  const valid=()=>turn===epoch&&uid===owner;
+  let name='',username='',mobile='';
+  client.auth.getUser(token).then(({data,error})=>{
+   if(!valid()||error||data?.user?.id!==uid)return;
+   const u=data.user,m=u.user_metadata||{};
+   name=m.display_name||m.full_name||m.name;
+   mobile=m.mobile_number||u.phone;
+   fill(name,username,mobile);
+  }).catch(()=>{});
+  try{
+   const r=await fetch(url+'/functions/v1/public-username-auth',{method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+token},body:JSON.stringify({action:'status'}),cache:'no-store',referrerPolicy:'no-referrer'});
+   if(!r.ok)return;
+   const d=await r.json();
+   if(valid()){username=d.username;fill(name,username,mobile)}
+  }catch{}
+ }
+ function clear(){epoch++;fill();owner=null;list.replaceChildren();form.reset();form.hidden=true;status.textContent='Sign in to create or view tickets. / तक्रारींसाठी साइन इन करा.'}
  client.auth.onAuthStateChange((event,s)=>{if(event==='SIGNED_OUT'||(owner&&s?.user?.id!==owner))clear()});
  window.addEventListener('pagehide',clear);
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
@@ -43,7 +72,7 @@ async function support(){
    if(send){
     await api('create_ticket',{category:kind,message:text},token);
     if(turn!==epoch)return;
-    saved=true;form.reset();status.textContent='Ticket saved. / तक्रार नोंदवली.';
+    saved=true;message.value="";status.textContent='Ticket saved. / तक्रार नोंदवली.';
    }
    const result=await api('my_tickets',{},token);
    if(turn!==epoch)return;
@@ -54,6 +83,8 @@ async function support(){
    }else{
     const d=await api('status');if(turn!==epoch)return;
     form.hidden=!d.settings.support_open;
+    fill();
+    if(!form.hidden)account(token,turn);
     status.textContent=form.hidden?'New tickets paused. / नवीन तक्रारी तात्पुरत्या बंद आहेत.':'Up to 3 requests per 24 hours. / २४ तासांत ३ तक्रारी.';
    }
   }catch(e){if(turn===epoch)status.textContent=saved?'Ticket saved. Refresh the list to see its number. / तक्रार नोंदवली. यादी रिफ्रेश करा.':e.message}
