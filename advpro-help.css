@@ -1,0 +1,41 @@
+#advHelpOpen{position:fixed;z-index:85;right:max(16px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:52px;height:52px;min-width:0;min-height:0;display:grid;place-items:center;background:#0b2341;color:#ffdb92;border:2px solid #e7be69;border-radius:50%;box-shadow:0 5px 20px #06152e42;padding:0;font:700 28px/1 system-ui;cursor:pointer}
+#advHelpOpen::after{content:"";position:absolute;inset:9px;border:1.5px solid #f2ca81;border-radius:50% 50% 50% 3px}
+#advHelpOpen{font-size:20px}
+@media(prefers-reduced-motion:no-preference){#advHelpOpen{animation:ahIn .3s ease-out}@keyframes ahIn{from{transform:translateY(8px);opacity:.4}}}
+body.locked #advHelpOpen,html.app-resuming #advHelpOpen,body:has(dialog[open]) #advHelpOpen,body:has(input:focus,textarea:focus) #advHelpOpen,body:has(#dashboard.hidden) #advHelpOpen,body:has(#mobileMenu:not([hidden])) #advHelpOpen{display:none}
+@media(max-width:760px){#advHelpOpen.ah-office{bottom:calc(var(--office-nav-height,78px) + 12px + env(safe-area-inset-bottom))}#advHelpOpen{width:46px;height:46px;right:10px}}
+#advHelp,#advHelp *{box-sizing:border-box;letter-spacing:normal;text-transform:none}
+#advHelp{color:#122b44;background:#f8fafc;padding:0;border:1px solid #dfc48e;border-radius:21px;font:16px/1.48 system-ui,sans-serif;text-align:left;overflow:hidden;width:100%;margin:0 auto 24px}
+dialog#advHelp:not([open]){display:none}
+dialog#advHelp[open]{position:fixed;inset:0;margin:auto;width:min(436px,94vw);max-height:90vh;max-height:90dvh;box-shadow:0 18px 66px #0004;display:flex;flex-direction:column}
+#advHelp::backdrop{background:#06172cb8}
+#advHelp .ah-bar{display:flex;align-items:center;gap:8px;flex:none;background:#0b2341;color:white;padding:12px 15px}
+#advHelp .ah-bar strong{margin-right:auto;color:#ffda90;font-weight:700}
+#advHelp :is(input,select,button,a){font:inherit;line-height:1.4;width:auto;min-width:0;min-height:44px;border-radius:12px;padding:10px;cursor:pointer;margin:0;color:#11283f;background:white;border:1px solid #ccd8e4;box-shadow:none;transition:none;animation:none}
+#advHelp .ah-bar :is(select,button){color:white;background:#15365b;border-color:#7291ad;padding:6px 8px}
+#advHelp .ah-bar button{width:42px;font-size:24px;line-height:1}
+#advHelp .ah-body{padding:16px;overflow:auto;overscroll-behavior:contain}
+#advHelp form{display:flex;gap:8px;padding:0;background:none;border:0;margin:0 0 13px}
+#advHelp input{flex:1;cursor:text}
+#advHelp form button{background:#0b2341;color:#ffda90;width:48px;font-size:24px;padding:0}
+#advHelp .ah-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#advHelp .ah-grid button{text-align:left;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+#advHelp .ah-grid button:last-child{grid-column:1/-1}
+#advHelp .ah-grid button:is(:hover,[aria-pressed=true]){background:#fff3d7;border-color:#c09648}
+#advHelp .ah-answer:not([hidden]){padding:14px;background:#e4eef9;color:#102843;border-radius:14px;margin:0 0 13px;overflow-wrap:anywhere}
+#advHelp .ah-answer p{color:inherit;font-size:16px;line-height:1.5;margin:7px 0 0}
+#advHelp small{display:block;color:#496078;font-size:13px;margin:13px 0}
+#advHelp .ah-body a{display:block;text-align:center;background:#f1ce85;font-weight:700;text-decoration:none}
+#advHelp :focus-visible,#advHelpOpen:focus-visible{outline:3px solid #359aff;outline-offset:2px}
+#careTickets{scroll-margin-top:100px}
+#myTickets .item,#supportStatus,#tickets .item{overflow-wrap:anywhere}
+@media print{#advHelpOpen,#advHelp{display:none!important}}
+#careHome{width:100%;max-width:650px;margin:0 auto}
+#careHome #advHelp{max-width:none}
+#careTickets #supportForm[hidden]{display:none!important}
+#careTickets #careRefresh{margin:0 0 14px;min-height:44px}
+#careTickets .item p{white-space:pre-wrap}
+#advHelp .ah-answer[hidden]{display:none!important}
+#careTickets.auth{max-width:650px;margin:18px auto}
+@media(max-width:420px){#careHome .ah-body{padding:10px}#careHome .ah-grid button{padding:8px;font-size:14px}#careHome .ah-bar{padding:10px}}
+@media(max-width:350px){#careHome .ah-grid{grid-template-columns:1fr}}
