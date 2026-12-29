@@ -13,13 +13,14 @@ function describeSubscription(s){
  if(s.status==="prelaunch_free")return {title:"Free access / मोफत प्रवेश",detail:"Billing has not launched. Your trial has not started. / बिलिंग सुरू झालेले नाही. ट्रायल सुरू झालेली नाही."};
  if(s.status==="trial"){const days=remainingDays(s.trial_end);return {title:days===null?"Free Trial / मोफत ट्रायल":`${days} trial ${days===1?"day":"days"} left / ${days} दिवस शिल्लक`,detail:date(s.trial_end)?"Trial ends "+date(s.trial_end)+" · ₹299/month including GST after trial / ट्रायलनंतर ₹299 प्रतिमाह":"Trial end date unavailable / समाप्ती दिनांक उपलब्ध नाही"};}
  if(s.status==="paid")return {title:"Subscription active / सदस्यत्व सक्रिय",detail:date(s.paid_through)?"Paid through "+date(s.paid_through)+" / शुल्क भरलेली अंतिम तारीख":"Paid period unavailable / कालावधी उपलब्ध नाही"};
- if(s.status==="expired")return {title:"Trial or subscription expired / कालावधी समाप्त",detail:"Check subscription availability below. / सदस्यत्वाची उपलब्धता तपासा."};
+ if(s.status==="expired")return {title:"Trial or subscription expired / कालावधी समाप्त",detail:"Office access resumes after payment verification. Your saved data is retained. / पेमेंटची पडताळणी झाल्यावर कार्यालय पुन्हा उघडेल. जतन केलेली माहिती कायम आहे."};
  return defaults;
 }
 
 function checkoutLink(value){
  try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&["rzp.io","razorpay.com","api.razorpay.com","checkout.razorpay.com"].includes(u.hostname)?u.href:""}catch{return ""}
 }
+const renewal=!!$("exportOffice");
 let current=null;
 function updateTrialCountdown(s){const badge=$("aopTrialDaysBadge");if(!badge)return;const days=s?.status==="trial"?remainingDays(s.trial_end):null;badge.hidden=days===null;badge.textContent=days===null?"":`${days} trial ${days===1?"day":"days"} left / ${days} दिवस`;if(days!==null){const model=describeSubscription(s);$("aopSubStatus").textContent=model.title;$("aopSubDetail").textContent=model.detail;}}
 function display(s){
@@ -41,14 +42,22 @@ async function request(action,extra={}){
  try{const {data,error}=await window.officeSupabase.auth.getSession();if(error||!data?.session)throw Error("Sign in again.");
  const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,...extra}),cache:"no-store",referrerPolicy:"no-referrer"});
  const status=await r.json().catch(()=>({}));if(!r.ok)throw Error(({billing_not_live:"Billing is not active.",merchant_plan_mismatch:"Merchant plan verification failed.",existing_or_pending_subscription:"Subscription already exists or is pending verification. Refresh status.",gateway_not_configured:"Payment gateway is not configured.",trial_ending_soon:"Trial is ending soon. Please retry after it ends.",subscription_creation_review:"Payment setup requires review. Refresh before trying again."})[status.error]||"Subscription request unavailable. Refresh status.");
- if(requestId===version){display(status);if(action==="create"&&checkoutLink(status.checkout_url))$("aopSubGateway").textContent="Checkout is ready. Open Razorpay to review and approve the mandate. / पेमेंट मंजूर करण्यासाठी Razorpay उघडा.";}
+ if(requestId===version){
+   display(status);
+   if(renewal){
+    window.dispatchEvent(new Event("aop:billing-status"));
+    if(status.status==="expired"&&status.has_subscription&&["active","authenticated","pending","halted","paused"].includes(status.provider_status)){
+     $("aopSubCreate").hidden=true;
+     $("aopSubGateway").textContent="Existing AutoPay found. Refresh payment status or contact Customer Care. / ऑटोपे आधीच नोंदवला आहे. पेमेंटची स्थिती तपासा किंवा ग्राहक सहाय्याशी संपर्क करा.";
+    }
+   }if(action==="create"&&checkoutLink(status.checkout_url))$("aopSubGateway").textContent="Checkout is ready. Open Razorpay to review and approve the mandate. / पेमेंट मंजूर करण्यासाठी Razorpay उघडा.";}
  }catch(e){if(requestId===version){display(null);$("aopSubGateway").textContent=e.message||"Payment status unavailable.";}}
  finally{pending=false;for(const id of actions)$(id).disabled=false}
 }
-$("aopSubRefresh").addEventListener("click",()=>request(current?.has_subscription?"refresh":"status"));
+$("aopSubRefresh").addEventListener("click",()=>request((renewal||current?.has_subscription)?"refresh":"status"));
 $("aopSubCreate").addEventListener("click",async()=>{
  if(pending||!current?.enabled||!current?.checkout_available||!["trial","expired"].includes(current.status))return;
- const confirmed=await window.AOPDialog?.confirm("Set up Razorpay AutoPay? ₹299 per month including GST after the applicable three-month free trial. You must review and approve the mandate on Razorpay. Cancel future charges from My Subscription. / ₹२९९ प्रतिमाह AutoPay सेट करायचे?");
+ const confirmed=await window.AOPDialog?.confirm("Set up Razorpay AutoPay? ₹299 per month including GST. If your trial has ended, payment may be due now. You must review and approve the mandate on Razorpay. Cancel future charges from My Subscription. / दरमहा ₹२९९ AutoPay सुरू करायचे? ट्रायल संपल्यास आता शुल्क लागू होऊ शकते.");
  if(confirmed)request("create",{accept:true});
 });
 $("aopSubCancel").addEventListener("click",async()=>{

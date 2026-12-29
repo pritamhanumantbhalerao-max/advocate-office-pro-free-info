@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://bucwzyettrqfudcmmzlt.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>My Subscription · Advocate Office PRO</title>
+<link rel="stylesheet" href="/office-dialog.css?v=1"><link rel="stylesheet" href="/renew.css?v=1">
+<script defer src="/supabase-sdk.js"></script><script defer src="/auth.js?v=username-v1"></script>
+<script defer src="/office-dialog.js?v=1"></script><script defer src="/office-access.js?v=1"></script>
+<script defer src="/renew.js?v=1"></script><script defer src="/subscription-ui.js?v=gate1"></script>
+</head><body>
+<main>
+<header>Advocate Office <strong>PRO</strong></header>
+<section id="aopSubscription">
+<p class="label">MY SUBSCRIPTION · माझे सदस्यत्व</p>
+<h1 id="aopSubTitle">Office locked <span lang="mr">कार्यालयाचा प्रवेश बंद</span></h1>
+<h2 id="aopSubStatus" role="status">Checking access… / प्रवेश तपासत आहे…</h2>
+<p id="aopSubDetail"></p>
+<div id="fee" hidden><strong>₹299</strong> / month · GST included <span lang="mr">दरमहा ₹२९९ · GST सह</span></div>
+<p id="aopSubGateway" aria-live="polite"></p>
+<button type="button" id="aopSubCreate" class="gold" hidden>Pay ₹299 &amp; Continue · AutoPay <span lang="mr">पेमेंट करून पुढे जा</span></button>
+<a id="aopSubCheckout" class="gold" target="_blank" rel="noopener noreferrer" hidden>Open Razorpay · ₹299 <span lang="mr">पेमेंट उघडा</span></a>
+<button id="aopSubRefresh" type="button">Refresh Payment Status · स्थिती तपासा</button>
+<button id="aopSubCancel" type="button" hidden>Cancel AutoPay · ऑटोपे रद्द करा</button>
+</section>
+<section class="tools">
+<a href="/support.html?lang=mr#careTickets">Customer Care · ग्राहक सहाय्य</a>
+<button type="button" id="exportOffice" disabled>Download Data Backup · बॅकअप घ्या</button>
+<p role="status" id="exportNote"></p>
+<button type="button" id="leave">Sign Out · साइन आउट</button>
+</section>
+</main></body></html>
