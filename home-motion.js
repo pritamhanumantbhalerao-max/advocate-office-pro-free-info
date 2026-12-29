@@ -2,7 +2,7 @@
 (()=>{
   // Purely visual enhancement. Never touches office data, routes, or network.
   const home=document.getElementById("dashboard");
-  if(document.body.classList.contains("office-lite")||!home||typeof IntersectionObserver!=="function"||typeof MutationObserver!=="function")return;
+  if(!home||typeof IntersectionObserver!=="function"||typeof MutationObserver!=="function")return;
   const reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
   const selector=[
     ".home-hero",".home-shortcut",".home-legal-card",".home-section-head",
