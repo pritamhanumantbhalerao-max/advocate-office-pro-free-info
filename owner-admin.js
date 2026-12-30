@@ -103,7 +103,79 @@ async function refreshErrors(){
  }
 }
 $("errorRefresh").addEventListener("click",refreshErrors);
-function navigate(id){setPanel(id);if(panel==="errors")refreshErrors();if(panel==="support")run(loadTickets);if(panel==="notices")run(loadPush);}
+let cmSeq=0,cmView=0,cmBusy=false;
+function cmDate(v,only=false){
+ if(!v||!Number.isFinite(Date.parse(v)))return "—";
+ return new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",...(only?{}:{hour:"2-digit",minute:"2-digit"})}).format(new Date(v));
+}
+function cmPair(parent,label,content){
+ const row=document.createElement("div");row.className="cmPair";
+ row.append(node("span",label),node("strong",content));parent.append(row);
+}
+function cmClear(){
+ cmView++;cmSeq++;$("cmInput").value="";$("cmHistory").replaceChildren();$("cmResult").replaceChildren();
+ $("cmStats").hidden=true;val("cmTime","");val("cmQuota","");val("cmActive","—");$("cmReload").disabled=false;
+}
+async function cmRefresh(){
+ const seq=++cmSeq,history=$("cmHistory");
+ history.replaceChildren();$("cmStats").hidden=true;$("cmReload").disabled=true;
+ val("cmActive","Checking schedule… / तपासत आहे…");val("cmTime","");val("cmQuota","");
+ try{
+  const {data:s,error}=await client.rpc("aop_owner_cm_summary");
+  if(seq!==cmSeq||$("dashboard").hidden)return;
+  if(error||!Array.isArray(s?.runs))throw Error();
+  val("cmActive",(s.scheduled?"Schedule active / वेळापत्रक सुरू":"Schedule unavailable / वेळापत्रक तपासा")+(s.legacy?" · Check duplicate scheduler / जुने वेळापत्रक सुरू":""));
+  val("cmTime","Next run / पुढील तपासणी · "+cmDate(s.next_at)+"   |   Status as of / स्थिती · "+cmDate(s.asof)+" IST");
+  val("cmQuota","Tests left today / आजच्या उरलेल्या चाचण्या · "+s.remaining+" / 10");
+  const row=s.runs.find(x=>x.day===s.today);
+  const states={claimed:"Selected / निवडले",watching:"Monitoring / तपासणी सुरू",closed:"Finished / पूर्ण",empty:"No eligible cases / पात्र केस नाहीत"};
+  const counts=r=>[r.planned+" selected / निवडलेले",r.confirmed+" confirmed / तारीख मिळाली",(r.planned-r.confirmed)+" unconfirmed / बाकी",r.writes+" office updates / बदल"].join(" · ");
+  const state=r=>["claimed","watching"].includes(r.state)&&Date.parse(s.asof)>Date.parse(r.started)+35*60000?"Incomplete / अपूर्ण":states[r.state]||"—";
+  val("cmPlanned",row?row.planned+" / 10":"—");val("cmConfirmed",row?.confirmed);val("cmMissing",row?row.planned-row.confirmed:"—");val("cmWrites",row?.writes);
+  val("cmDay",row?state(row):"No run recorded today / आजची नोंद अजून उपलब्ध नाही");
+  $("cmStats").hidden=false;
+  if(!s.runs.length)history.append(node("p","No scheduled runs recorded in the last seven days. / मागील सात दिवसांत नियोजित तपासणीची नोंद नाही."));
+  for(const r of s.runs){
+   const card=node("div","","cmRun");cmPair(card,cmDate(r.day,true),state(r));
+   card.append(node("p",counts(r)),node("p","Last checked / शेवटची तपासणी · "+cmDate(r.checked)));history.append(card);
+  }
+ }catch{if(seq===cmSeq){val("cmActive","Unable to load status. Retry. / स्थिती मिळाली नाही. पुन्हा प्रयत्न करा.");$("cmStats").hidden=true;history.replaceChildren()}}
+ finally{if(seq===cmSeq)$("cmReload").disabled=false}
+}
+$("cmReload").addEventListener("click",cmRefresh);
+$("cmInput").addEventListener("input",()=>$("cmResult").replaceChildren());
+$("cmForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(cmBusy||panel!=="court"||$("dashboard").hidden)return;
+ const cnr=$("cmInput").value.trim().toUpperCase(),view=cmView,out=$("cmResult");
+ if(!/^[A-Z]{4}[0-9]{12}$/.test(cnr)){out.textContent="Enter 4 letters and 12 digits / ४ इंग्रजी अक्षरे आणि १२ अंक भरा.";return}
+ cmBusy=true;$("cmTest").disabled=true;$("cmInput").disabled=true;
+ const visible=()=>cmView===view&&panel==="court"&&!$("dashboard").hidden;
+ try{
+  if(!await confirmModal("Send "+cnr+" to CourtMesh for a free check? No office record will change. / मोफत तपासणीसाठी हा CNR पाठवायचा का?")||!visible())return;
+  out.textContent="Checking CourtMesh… / तपासत आहे…";
+  const {data}=await client.auth.getSession();
+  if(!visible()||!data?.session)throw Error();
+  const response=await fetch(url+"/functions/v1/advpro-owner-cnr-test",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({cnr}),cache:"no-store",referrerPolicy:"no-referrer",redirect:"error"});
+  const r=await response.json();if(!visible())return;
+  const messages={invalid:"Invalid CNR / चुकीचा CNR",plan:"Free plan unavailable / मोफत प्लॅन उपलब्ध नाही",cooldown:"Wait 90 seconds between tests / दोन चाचण्यांमध्ये ९० सेकंद थांबा",daily_limit:"Daily test limit reached / आजची मर्यादा संपली",scheduled_sync:"Paused for automatic sync / नियमित तपासणीसाठी थांबवले आहे",limit:"Provider limit reached / नंतर प्रयत्न करा",forbidden:"Sign in again as Super Admin / पुन्हा साइन इन करा"};
+  out.replaceChildren();
+  if(!response.ok||r.error)out.textContent=messages[r.error]||"Test unavailable / चाचणी झाली नाही";
+  else{
+   cmPair(out,"CNR",cnr);
+   cmPair(out,"Case status / स्थिती",({pending:"Pending / प्रलंबित",disposed:"Disposed / निकाली",decided:"Decided / निकाल",closed:"Closed / बंद"})[r.status]||({pending:"Awaiting data / माहिती प्रलंबित",not_found:"Not found / सापडली नाही",unavailable:"Unavailable / उपलब्ध नाही"})[r.watch]||"—");
+   cmPair(out,"Last listed / मागील तारीख",cmDate(r.last,true));
+   cmPair(out,"Next hearing / पुढील तारीख",r.next?cmDate(r.next,true):"Not available / उपलब्ध नाही");
+   cmPair(out,"Last checked / शेवटची तपासणी (IST)",cmDate(r.checked));
+   out.append(node("small","Verify with the court / न्यायालयाकडून खात्री करा."));
+  }
+  if(r.clean===false)out.append(node("p","Watchlist removal unconfirmed / तात्पुरती यादी काढल्याची खात्री झाली नाही."));
+  cmRefresh();
+ }catch{if(visible())out.textContent="Test unavailable. Retry later. / नंतर पुन्हा प्रयत्न करा."}
+ finally{cmBusy=false;$("cmTest").disabled=false;$("cmInput").disabled=false}
+});
+client.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")cmClear()});
+function navigate(id){if(panel==="court"&&id!=="court")cmClear();setPanel(id);if(panel==="court")cmRefresh();if(panel==="errors")refreshErrors();if(panel==="support")run(loadTickets);if(panel==="notices")run(loadPush);}
 for(const b of document.querySelectorAll("[data-panel]"))b.addEventListener("click",()=>navigate(b.dataset.panel));for(const b of document.querySelectorAll("[data-open]"))b.addEventListener("click",()=>navigate(b.dataset.open));
 async function loadUsers(){
 const d=await api("list",{page,search});rows=d.users;accountBilling=Object.create(null);
@@ -176,7 +248,7 @@ async function loadBillingReadiness(){
  controls();
  }catch(e){target.textContent=e.message||"Readiness check failed.";}
 }
-async function load(){await Promise.all([loadUsers(),loadPlatform(),loadBillingReadiness()]);val("lastRefresh","Data refreshed "+date(new Date().toISOString()));$("overviewCsv").disabled=false;$("overviewPrint").disabled=false;if(panel==="support")await loadTickets();if(panel==="notices")await loadPush();}
+async function load(){await Promise.all([loadUsers(),loadPlatform(),loadBillingReadiness()]);val("lastRefresh","Data refreshed "+date(new Date().toISOString()));$("overviewCsv").disabled=false;$("overviewPrint").disabled=false;if(panel==="court")await cmRefresh();if(panel==="support")await loadTickets();if(panel==="notices")await loadPush();}
 $("clearSearch").addEventListener("click",()=>run(async()=>{$("search").value="";$("v6StatusFilter").value="all";$("v6UserSort").value="recent";search="";page=0;await loadUsers();}));
 $("overviewPrint").addEventListener("click",()=>{if(panel==="overview")window.print();});
 $("overviewCsv").addEventListener("click",()=>{const ids=[["Username accounts","total"],["Verified sessions","sessions"],["Blocked accounts","blocked"],["Unblocked accounts","v6Unblocked"],["Registrations (7 days)","week"],["Registrations (30 days)","month"],["Open support tickets","open"],["Legacy phone mappings","phone"],["Legacy email mappings","legacy"],["Registration status","signupStatus"],["Last refresh","lastRefresh"]];const quote=v=>'"'+String(v??"").replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';const csv=[["Metric","Value"],...ids.map(([n,id])=>[n,$(id).textContent])].map(r=>r.map(quote).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="advpro-platform-overview.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);});
@@ -201,7 +273,7 @@ const enterpriseModules=[
 ["Finance","Invoice Reports","Aggregate commercial invoice reports.","","planned"],
 ["Finance","Refund Management","Refund workflow not connected.","","planned"],
 ["Finance","Webhook Monitor","Razorpay dashboard link; no live event feed.","billing","provider"],
-["Legal","Court Sync","Dated deployment status and activation blocker.","court","provider"],
+["Legal","Court Sync","CourtMesh schedule, seven-day history and free CNR tests.","court","connected"],
 ["Legal","Case & Document Hub","Cross-office case statistics not exposed.","","planned"],
 ["Legal","Notice Tracker","Office tools deployed; no owner-wide notice data.","","planned"],
 ["Legal","Legal Workflow","Cross-office task analytics not exposed.","","planned"],

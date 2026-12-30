@@ -42,3 +42,14 @@ main{max-width:1580px}.admin-layout{grid-template-columns:248px minmax(0,1fr);ga
 @media(max-width:1100px){.enterprise-catalog{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:800px){.admin-layout{display:block}.sidebar{max-height:none;flex-direction:row;padding:8px}.sidebar button{flex:none}.enterprise-hero{padding:18px}.enterprise-catalog{grid-template-columns:repeat(2,minmax(0,1fr))}.enterprise-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.enterprise-toolbar-actions{width:100%}.enterprise-toolbar-actions button{flex:1}.enterprise-hero-mark{display:none}}@media(max-width:440px){.enterprise-catalog,.enterprise-filters{grid-template-columns:1fr}.enterprise-status-list>div{align-items:flex-start;flex-direction:column;gap:4px}.enterprise-status-list strong{text-align:left}.enterprise-hero h2{font-size:23px}}@media print{.enterprise-hero,.enterprise-shortcuts,.enterprise-toolbar-actions{display:none!important}}
 
 .quick-grid>button:last-child:nth-child(odd){grid-column:1/-1}
+
+/* CourtMesh */
+.cmHero{flex-wrap:wrap;gap:14px}.cmHero p{color:#e1edfb;margin-bottom:12px}.cmHero strong{color:#ffe3a9}.cmHero #cmReload{background:#fff7e7;color:#162a45;border:0;min-height:44px}
+.cmBox{margin:18px 0;border-top:3px solid var(--gold);min-width:0}.cmBox h3{margin-top:0}.cmBox small,.cmFoot,#cmQuota{color:var(--muted);font-size:13px}
+.cmLine{display:flex;gap:10px;margin:6px 0 10px;flex-wrap:wrap}.cmLine input{flex:1 1 230px;min-width:0;text-transform:uppercase;letter-spacing:.055em;font-size:16px}.cmLine button{min-height:46px}
+#cmResult:not(:empty){padding:14px;margin:12px 0;background:var(--surface2);border-left:3px solid var(--gold);border-radius:8px;overflow-wrap:anywhere}
+.cmPair{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 0}.cmPair span{color:var(--muted)}.cmPair strong{color:var(--ink)}
+.cmRun{border:1px solid var(--line);border-radius:12px;margin:10px 0;background:var(--surface2);padding:12px 16px}.cmRun p{margin:3px 0;font-size:14px}.cmFoot{margin:14px 0}
+.cmGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1080px){.cmGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:550px){.cmHero #cmReload,.cmLine button{width:100%}.cmBox{padding:14px}.cmGrid{gap:8px}.cmGrid .tile{padding:12px;overflow-wrap:anywhere}.cmPair{flex-direction:column;gap:3px}.cmGrid .tile span{font-size:12px}}
